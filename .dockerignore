@@ -3,3 +3,6 @@
 node_modules
 .next
 *.local.yml
+*.db
+*.db-journal
+.env

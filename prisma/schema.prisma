@@ -1,3 +1,7 @@
+// Grocery Tracker v2 schema.
+// Schema changes go through `prisma migrate dev` (committed migrations) and are
+// applied with `prisma migrate deploy` on container start. Never `db push`.
+
 generator client {
   provider      = "prisma-client-js"
   binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
@@ -5,84 +9,91 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
-}
-
-model Item {
-  id           Int          @id @default(autoincrement())
-  name         String       @unique
-  category     String       @default("Other")
-  unit         String       @default("each")
-  watched      Boolean      @default(false)
-  targetPrice      Float?       // User's target price for this item (optional)
-  createdAt        DateTime     @default(now())
-  priceEntries     PriceEntry[]
-  flyerNotes       FlyerNote[]
-  shoppingListItems ShoppingListItem[]
+  // Deliberately not DATABASE_URL: that's the v1 database, which v2 only reads.
+  url      = env("V2_DATABASE_URL")
 }
 
 model Store {
-  id           Int          @id @default(autoincrement())
-  name         String       @unique
-  location     String?
-  type         String       @default("grocery")
-  createdAt    DateTime     @default(now())
-  priceEntries PriceEntry[]
+  id        Int         @id @default(autoincrement())
+  name      String      @unique
+  /// false = somewhere you don't normally shop (e.g. prices logged while
+  /// visiting Kitchener). Kept as a record and judged, never used as a baseline.
+  local     Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  prices    PricePaid[]
+  packSizes PackSize[]
 }
 
-model PriceEntry {
+model Product {
+  id        Int         @id @default(autoincrement())
+  name      String      @unique
+  category  String      @default("Other")
+  /// "mass" | "volume" | "count": what prices are compared per (kg, L, each)
+  kind      String      @default("count")
+  createdAt DateTime    @default(now())
+  prices    PricePaid[]
+  packSizes PackSize[]
+  listItems ListItem[]
+}
+
+/// A price the household actually paid, stored as stated
+/// ("paid priceCents for quantity of unit") plus its normalized value.
+model PricePaid {
+  id                Int      @id @default(autoincrement())
+  productId         Int
+  storeId           Int
+  priceCents        Int
+  quantity          Float
+  /// g | kg | lb | oz | mL | L | each
+  unit              String
+  /// kind of `unit` (may differ from the product's kind, e.g. butter "each")
+  kind              String
+  /// cents per kg / per L / per item for `kind`
+  centsPerCanonical Float
+  isSale            Boolean  @default(false)
+  /// calendar date in the household's time zone, YYYY-MM-DD
+  paidOn            String
+  note              String?
+  createdAt         DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@index([productId, paidOn])
+  @@index([storeId])
+}
+
+/// Remembered pack size for a product at a store ("Costco butter = 4 x 454 g").
+model PackSize {
   id        Int      @id @default(autoincrement())
-  itemId    Int
-  storeId   Int?
-  price     Float
-  quantity  Float    @default(1)
-  unitPrice Float
-  unit      String   @default("each")
-  store     String
-  source    String   @default("manual")
-  priceType String   @default("normal") // "normal" or "sale"
-  date      DateTime
-  notes     String?
-  createdAt DateTime @default(now())
+  productId Int
+  storeId   Int
+  quantity  Float
+  unit      String
+  updatedAt DateTime @updatedAt
 
-  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  storeRef  Store?   @relation(fields: [storeId], references: [id])
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, storeId])
 }
 
-model FlyerNote {
-  id        Int      @id @default(autoincrement())
-  itemId    Int
-  flippId   Int      // Flipp item ID for matching
-  price     Float
-  unitPrice Float
-  unit      String   // e.g. "per kg", "per lb", "each"
-  store     String
-  validFrom String
-  validTo   String
-  createdAt DateTime @default(now())
+model ListItem {
+  id        Int       @id @default(autoincrement())
+  name      String
+  productId Int?
+  checked   Boolean   @default(false)
+  checkedAt DateTime?
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
-  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([checked, sortOrder])
 }
 
-model ShoppingListItem {
-  id         Int      @id @default(autoincrement())
-  name       String
-  category   String   @default("Other")
-  checked    Boolean  @default(false)
-  priceLogged Boolean @default(false)
-  price      Float?
-  itemId     Int?     // FK to Item if tracked
-  sortOrder  Int      @default(0)
-  createdAt  DateTime @default(now())
-
-  item       Item?    @relation(fields: [itemId], references: [id])
-}
-
-model DismissedFlyerMatch {
-  id            Int      @id @default(autoincrement())
-  trackedItemId Int
-  flippId       Int
-  createdAt     DateTime @default(now())
-
-  @@unique([trackedItemId, flippId])
+model Setting {
+  key   String @id
+  value String
 }

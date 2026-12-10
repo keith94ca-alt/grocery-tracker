@@ -1,45 +1,37 @@
-# Stage 1: Build
-FROM node:20-alpine AS builder
+# Grocery Tracker v2
+FROM node:24-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy files first
-COPY package.json package-lock.json* ./
+COPY package.json package-lock.json ./
 COPY prisma ./prisma
-COPY . .
-
-# Install dependencies (--include=dev ensures TypeScript + Prisma CLI are available for build)
 RUN npm ci --include=dev
 
-# Generate Prisma client
-RUN npx prisma generate
+COPY . .
+# Type errors, lint errors and failing tests all stop the build.
+RUN npx prisma generate \
+ && npm run typecheck \
+ && npm run lint \
+ && npm test \
+ && npx next build
 
-# Build Next.js directly (skip npm run build to avoid duplicate prisma generate)
-ENV NEXT_TELEMETRY_DISABLED=1
-RUN npx next build
-
-# Stage 2: Runtime
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 RUN apk add --no-cache openssl wget
 WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=7800 \
+    HOSTNAME=0.0.0.0 \
+    V2_DATABASE_URL=file:/data/grocery-v2.db
 
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV PORT=7800
-ENV HOSTNAME="0.0.0.0"
-ENV DATABASE_URL="file:/data/prices.db"
-
-# Copy all necessary files from builder
-COPY --from=builder /app/package.json /app/package-lock.json* ./
-COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/package.json /app/package-lock.json ./
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
-
-# Add entrypoint script
+COPY --from=builder /app/prisma ./prisma
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 
 EXPOSE 7800
-
 ENTRYPOINT ["/docker-entrypoint.sh"]

@@ -1,60 +1,15 @@
-// Service Worker for Grocery Price Tracker PWA
-const CACHE_NAME = 'grocery-tracker-v1';
-const STATIC_ASSETS = [
-  '/',
-  '/add',
-  '/history',
-  '/manifest.json',
-];
+// Grocery Tracker v2 service worker.
+// For now it only removes v1's caches (v1 cached pages forever) and stays out of
+// the way: no fetch handler, so every request goes straight to the network.
+// Offline support comes in a later phase.
+self.addEventListener("install", () => self.skipWaiting());
 
-self.addEventListener('install', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {
-        // Silently fail on individual cache failures
-      });
-    })
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-
-  // Don't cache API routes — always network-first
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      fetch(event.request).catch(() =>
-        new Response(JSON.stringify({ error: 'Offline' }), {
-          headers: { 'Content-Type': 'application/json' },
-          status: 503,
-        })
-      )
-    );
-    return;
-  }
-
-  // For page routes: network-first, fall back to cache
-  event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return response;
-      })
-      .catch(() => caches.match(event.request))
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+      await self.clients.claim();
+    })(),
   );
 });
