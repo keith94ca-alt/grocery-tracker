@@ -1,6 +1,7 @@
-import { Card, PageHeader, Row, Section } from "@/components/ui";
+import { Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
 import { formatDate } from "@/core/dates";
-import { flyerStatus } from "@/server/flyers";
+import { findLogo } from "@/core/store-icons";
+import { flyerStatus, getStoreLogos } from "@/server/flyers";
 import { getCounts, getStores } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { setStoreLocal, setUnitPreference, setVerdictSettings } from "./actions";
@@ -12,7 +13,7 @@ const WINDOWS = [3, 6, 12, 24];
 const BANDS = [0.03, 0.05, 0.1];
 
 export default async function SettingsPage() {
-  const [settings, stores, counts, flyers] = await Promise.all([getSettings(), getStores(), getCounts(), flyerStatus()]);
+  const [settings, stores, counts, flyers, logos] = await Promise.all([getSettings(), getStores(), getCounts(), flyerStatus(), getStoreLogos()]);
   const hasData = counts.products + counts.prices + counts.listItems > 0;
 
   return (
@@ -83,7 +84,11 @@ export default async function SettingsPage() {
             New flyers are fetched automatically on Thursday morning.
           </p>
           <PostalCodeForm current={settings.postalCode} />
-          <FlyerStores merchants={flyers.merchants} included={flyers.included} custom={settings.flyerStores !== null} />
+          <FlyerStores
+            merchants={flyers.merchants.map((m) => ({ name: m, logo: findLogo(logos, m) }))}
+            included={flyers.included}
+            custom={settings.flyerStores !== null}
+          />
         </Card>
       </Section>
 
@@ -95,6 +100,7 @@ export default async function SettingsPage() {
         <Card>
           {stores.map((s) => (
             <Row key={s.id} className="flex-wrap">
+              <StoreIcon name={s.name} logo={findLogo(logos, s.name)} size="md" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{s.name}</p>
                 <p className="text-[12px] text-muted">{s.prices === 0 ? "no prices yet" : `${s.prices} price${s.prices === 1 ? "" : "s"}`}</p>

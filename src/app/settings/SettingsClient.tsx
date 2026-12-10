@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { BTN_SMALL, INPUT, Note } from "@/components/ui";
+import { BTN_SMALL, INPUT, Note, StoreIcon } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction } from "./actions";
 
@@ -46,7 +46,15 @@ export function PostalCodeForm({ current }: { current: string }) {
   );
 }
 
-export function FlyerStores({ merchants, included, custom }: { merchants: string[]; included: string[]; custom: boolean }) {
+export function FlyerStores({
+  merchants,
+  included,
+  custom,
+}: {
+  merchants: { name: string; logo: string | null }[];
+  included: string[];
+  custom: boolean;
+}) {
   const { pending, error, run } = useAction();
   const [chosen, setChosen] = useState(new Set(included));
   if (merchants.length === 0) return null;
@@ -57,7 +65,7 @@ export function FlyerStores({ merchants, included, custom }: { merchants: string
         {custom ? "" : " (grocery stores)"}
       </summary>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-        {merchants.map((m) => (
+        {merchants.map(({ name: m, logo }) => (
           <label key={m} className="flex items-center gap-2 py-1 text-[13px]">
             <input
               type="checkbox"
@@ -70,6 +78,7 @@ export function FlyerStores({ merchants, included, custom }: { merchants: string
                 setChosen(next);
               }}
             />
+            <StoreIcon name={m} logo={logo} size="xs" />
             <span className="truncate">{m}</span>
           </label>
         ))}

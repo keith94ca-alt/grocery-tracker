@@ -21,7 +21,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
       <LogForm
         key={`${ctx.initial.editId}-${ctx.initial.productName}-${ctx.initial.listItemId}`}
         products={ctx.products}
-        stores={ctx.stores.map((s) => ({ name: s.name, local: s.local }))}
+        stores={ctx.stores.map((s) => ({ name: s.name, local: s.local, logo: s.logo }))}
         initial={ctx.initial}
         unitPref={settings.unitPref}
         verdictSettings={settings.verdict}

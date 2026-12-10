@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { type NormalizedPrice, type UnitPreference, formatUnitPrice } from "@/core/prices";
+import { monogram, monogramTone } from "@/core/store-icons";
 import { type Verdict, formatDelta } from "@/core/verdict";
 
 export function PageHeader({ eyebrow, title, right }: { eyebrow?: React.ReactNode; title: string; right?: React.ReactNode }) {
@@ -105,6 +106,60 @@ export function AwayTag() {
 
 export function SaleTag() {
   return <span className="ml-1.5 rounded bg-tag px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-ink">sale</span>;
+}
+
+const ICON_SIZE = {
+  xs: "h-4 w-4 rounded-[4px] text-[7px]",
+  sm: "h-5 w-5 rounded-[5px] text-[8px]",
+  md: "h-8 w-8 rounded-lg text-[11px]",
+  lg: "h-10 w-10 rounded-[10px] text-[13px]",
+} as const;
+
+/**
+ * A store's icon: its Flipp logo, or a monogram tile when there isn't one (or
+ * it can't load, e.g. offline: the monogram sits underneath the image).
+ */
+export function StoreIcon({
+  name,
+  logo,
+  size = "sm",
+  className = "",
+}: {
+  name: string;
+  logo?: string | null;
+  size?: keyof typeof ICON_SIZE;
+  className?: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      style={{ background: monogramTone(name) }}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden align-middle font-bold leading-none tracking-tight text-ink/70 ring-1 ring-black/5 ${ICON_SIZE[size]} ${className}`}
+    >
+      {monogram(name)}
+      {logo && (
+        // eslint-disable-next-line @next/next/no-img-element -- Flipp CDN logo; next/image would proxy every one through our server
+        <img src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+/** Product photo from the flyer, on white (many are cut straight from the flyer page). */
+export function DealPhoto({ src, className = "", children }: { src: string | null; className?: string; children?: React.ReactNode }) {
+  return (
+    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-white ${className}`}>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element -- signed Flipp CDN photo, valid for the flyer week
+        <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" className="h-full w-full object-contain p-1.5" />
+      ) : (
+        <svg viewBox="0 0 24 24" className="h-1/3 w-1/3 text-line" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
+          <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Zm4.5-4.5h.01" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      {children}
+    </span>
+  );
 }
 
 export const BTN =

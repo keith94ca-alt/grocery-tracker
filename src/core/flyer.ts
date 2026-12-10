@@ -21,6 +21,7 @@ export interface RawFlippItem {
   post_price_text?: string | null;
   sale_story?: string | null;
   merchant_name?: string | null;
+  merchant_logo?: string | null;
   valid_from?: string | null;
   valid_to?: string | null;
   clean_image_url?: string | null;
@@ -175,6 +176,14 @@ export interface FlyerItem {
   validTo: string | null;
   imageUrl: string | null;
   pageUrl: string | null;
+  merchantLogo: string | null;
+}
+
+/** Only https URLs are shown (the app is served over https; http images would be blocked). */
+function httpsUrl(u: string | null | undefined): string | null {
+  if (!u) return null;
+  const t = u.trim().replace(/^http:\/\//i, "https://");
+  return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : null;
 }
 
 /** Map a raw Flipp item to our shape; null for items without a usable price. */
@@ -192,7 +201,8 @@ export function toFlyerItem(raw: RawFlippItem): FlyerItem | null {
     saleStory: raw.sale_story ?? null,
     validFrom: raw.valid_from ?? null,
     validTo: raw.valid_to ?? null,
-    imageUrl: raw.clean_image_url ?? null,
-    pageUrl: raw.page_destination_url ?? null,
+    imageUrl: httpsUrl(raw.clean_image_url),
+    pageUrl: httpsUrl(raw.page_destination_url),
+    merchantLogo: httpsUrl(raw.merchant_logo),
   };
 }

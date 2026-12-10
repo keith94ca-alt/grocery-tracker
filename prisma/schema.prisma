@@ -150,6 +150,8 @@ model FlyerItem {
   validTo           String?
   imageUrl          String?
   pageUrl           String?
+  /// the store's logo as Flipp shows it
+  merchantLogo      String?
   week              FlyerWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
 
   @@unique([weekId, flippId])

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { AwayTag, Card, Empty, PageHeader, Section, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, Card, DealPhoto, Empty, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder, guessCategory } from "@/core/categories";
+import { findLogo } from "@/core/store-icons";
 import { formatDate } from "@/core/dates";
 import { formatDelta } from "@/core/verdict";
 import type { ListRowView, ListView } from "@/server/list";
@@ -144,6 +145,10 @@ export default function ListClient({ initial }: { initial: ListView }) {
   const categories = [...groups.keys()].sort((a, b) => categoryOrder(a) - categoryOrder(b));
   const { plan } = view;
   const hasPlan = plan.specials.length > 0 || plan.usual.length > 0;
+  const logo = (store: string) => findLogo(view.logos, store);
+  const deals = toBuy
+    .filter((r) => r.best && r.productId && r.best.judgement.verdict === "good")
+    .sort((a, b) => (a.best!.judgement.delta ?? 0) - (b.best!.judgement.delta ?? 0));
 
   return (
     <>
@@ -174,11 +179,42 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
       {view.rows.length === 0 && <Empty>The list is empty. Add what you need above.</Empty>}
 
+      {deals.length > 0 && (
+        <section className="mb-5" aria-label="Deals for your list">
+          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Deals for your list</h2>
+          <div className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {deals.map((r) => (
+              <Link
+                key={r.id}
+                href={`/items/${r.productId}`}
+                className="w-[9.5rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-line bg-card active:opacity-80"
+              >
+                <DealPhoto src={r.best!.imageUrl} className="h-28 w-full border-b border-line">
+                  <span className="absolute top-2 left-2">
+                    <VerdictPill verdict="good" delta={r.best!.judgement.delta} />
+                  </span>
+                </DealPhoto>
+                <div className="px-2.5 pt-2 pb-2.5">
+                  <p className="truncate text-[13px] font-semibold">{r.name}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                    <StoreIcon name={r.best!.storeName} logo={r.best!.storeLogo} size="xs" />
+                    <span className="truncate">{r.best!.storeName}</span>
+                  </p>
+                  <p className="mt-1 truncate text-[12px]">
+                    <UnitPrice price={r.best!.price} pref={view.unitPref} />
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {categories.map((cat) => (
         <Section key={cat} title={cat}>
           <Card>
             {groups.get(cat)!.map((row) => (
-              <ListRow key={row.id} row={row} pref={view.unitPref} onToggle={toggle} onRemove={remove} />
+              <ListRow key={row.id} row={row} pref={view.unitPref} logo={logo} onToggle={toggle} onRemove={remove} />
             ))}
           </Card>
         </Section>
@@ -188,24 +224,32 @@ export default function ListClient({ initial }: { initial: ListView }) {
         <Section title="Where to buy this week">
           <Card className="px-4 py-3">
             {plan.specials.map((s) => (
-              <p key={s.storeName} className="py-1 text-[14px] leading-snug">
-                <span className="font-semibold">{s.storeName}</span>
-                <span className="text-muted"> · on special: </span>
-                {s.items.map((i, n) => (
-                  <span key={i.name}>
-                    {n > 0 && ", "}
-                    {i.name}
-                    {i.delta !== null && <span className="font-semibold text-good"> {formatDelta(i.delta)}</span>}
-                  </span>
-                ))}
-              </p>
+              <div key={s.storeName} className="flex gap-3 py-1.5">
+                <StoreIcon name={s.storeName} logo={logo(s.storeName)} size="md" />
+                <p className="min-w-0 flex-1 text-[14px] leading-snug">
+                  <span className="font-semibold">{s.storeName}</span>
+                  <span className="text-muted"> · on special</span>
+                  <br />
+                  {s.items.map((i, n) => (
+                    <span key={i.name}>
+                      {n > 0 && ", "}
+                      {i.name}
+                      {i.delta !== null && <span className="font-semibold text-good"> {formatDelta(i.delta)}</span>}
+                    </span>
+                  ))}
+                </p>
+              </div>
             ))}
             {plan.usual.map((s) => (
-              <p key={s.storeName} className="py-1 text-[14px] leading-snug">
-                <span className="font-semibold">{s.storeName}</span>
-                <span className="text-muted"> · usual price: </span>
-                {s.items.map((i) => i.name).join(", ")}
-              </p>
+              <div key={s.storeName} className="flex gap-3 py-1.5">
+                <StoreIcon name={s.storeName} logo={logo(s.storeName)} size="md" />
+                <p className="min-w-0 flex-1 text-[14px] leading-snug">
+                  <span className="font-semibold">{s.storeName}</span>
+                  <span className="text-muted"> · usual price</span>
+                  <br />
+                  {s.items.map((i) => i.name).join(", ")}
+                </p>
+              </div>
             ))}
             {plan.unknown.length > 0 && (
               <p className="py-1 text-[13px] leading-snug text-muted">No price yet: {plan.unknown.join(", ")}</p>
@@ -225,7 +269,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
         >
           <Card>
             {done.map((row) => (
-              <ListRow key={row.id} row={row} pref={view.unitPref} onToggle={toggle} onRemove={remove} />
+              <ListRow key={row.id} row={row} pref={view.unitPref} logo={logo} onToggle={toggle} onRemove={remove} />
             ))}
           </Card>
         </Section>
@@ -254,14 +298,18 @@ export default function ListClient({ initial }: { initial: ListView }) {
   );
 }
 
+type LogoFor = (store: string) => string | null;
+
 function ListRow({
   row,
   pref,
+  logo,
   onToggle,
   onRemove,
 }: {
   row: ListRowView;
   pref: ListView["unitPref"];
+  logo: LogoFor;
   onToggle: (r: ListRowView) => void;
   onRemove: (r: ListRowView) => void;
 }) {
@@ -290,7 +338,7 @@ function ListRow({
         <p className={`truncate font-semibold ${row.checked ? "text-muted line-through" : ""}`}>{row.name}</p>
         {!row.checked && (
           <p className="truncate text-[12px] text-muted">
-            <Subline row={row} pref={pref} />
+            <Subline row={row} pref={pref} logo={logo} />
           </p>
         )}
       </Link>
@@ -310,10 +358,11 @@ function ListRow({
   );
 }
 
-function Subline({ row, pref }: { row: ListRowView; pref: ListView["unitPref"] }) {
+function Subline({ row, pref, logo }: { row: ListRowView; pref: ListView["unitPref"]; logo: LogoFor }) {
   if (row.best) {
     return (
       <>
+        <StoreIcon name={row.best.storeName} logo={row.best.storeLogo} size="xs" className="mr-1 -mt-0.5" />
         {row.best.storeName} <UnitPrice price={row.best.price} pref={pref} />
         {row.moreSpecials > 0 && ` · +${row.moreSpecials} more`}
       </>
@@ -322,6 +371,7 @@ function Subline({ row, pref }: { row: ListRowView; pref: ListView["unitPref"] }
   if (row.baseline) {
     return (
       <>
+        <StoreIcon name={row.baseline.storeName} logo={logo(row.baseline.storeName)} size="xs" className="mr-1 -mt-0.5" />
         Usual <UnitPrice price={row.baseline} pref={pref} /> · {row.baseline.storeName}
       </>
     );
@@ -329,6 +379,7 @@ function Subline({ row, pref }: { row: ListRowView; pref: ListView["unitPref"] }
   if (row.latest) {
     return (
       <>
+        <StoreIcon name={row.latest.storeName} logo={logo(row.latest.storeName)} size="xs" className="mr-1 -mt-0.5" />
         Paid <UnitPrice price={row.latest} pref={pref} /> · {row.latest.storeName}
         {!row.latest.local && <AwayTag />}
       </>

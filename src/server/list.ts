@@ -5,7 +5,7 @@ import type { Kind } from "@/core/units";
 import type { Baseline } from "@/core/verdict";
 import { db } from "./db";
 import { UserError } from "./errors";
-import { ensureFlyerQueries, flyerStatus, maybeRefreshFlyers } from "./flyers";
+import { ensureFlyerQueries, flyerStatus, getStoreLogos, maybeRefreshFlyers } from "./flyers";
 import { type PaidRow, type SpecialView, priceProducts } from "./pricing";
 import { cleanName, findOrCreateProduct } from "./products";
 import { getSettings, type AppSettings } from "./settings";
@@ -28,6 +28,8 @@ export interface ListView {
   plan: ShoppingPlan;
   products: { id: number; name: string }[];
   unitPref: AppSettings["unitPref"];
+  /** store logos by logoKey(name) */
+  logos: Record<string, string>;
   flyers: { weekStart: string; items: number; searches: number; failedSearches: number };
   updatedAt: string;
 }
@@ -40,10 +42,11 @@ export async function getListView(): Promise<ListView> {
     const product = await findOrCreateProduct(orphan.name);
     await db.listItem.update({ where: { id: orphan.id }, data: { productId: product.id, name: product.name } });
   }
-  const [items, products, status] = await Promise.all([
+  const [items, products, status, logos] = await Promise.all([
     db.listItem.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
     db.product.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }),
     flyerStatus(),
+    getStoreLogos(),
   ]);
   const ids = [...new Set(items.map((i) => i.productId).filter((x): x is number => x !== null))];
   const pricing = await priceProducts(ids, settings);
@@ -82,6 +85,7 @@ export async function getListView(): Promise<ListView> {
     plan,
     products,
     unitPref: settings.unitPref,
+    logos,
     flyers: { weekStart: status.weekStart, items: status.items, searches: status.searches, failedSearches: status.failedSearches },
     updatedAt: new Date().toISOString(),
   };

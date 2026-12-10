@@ -6,7 +6,9 @@ import type { Baseline } from "@/core/verdict";
 import { db } from "./db";
 import { priceProducts } from "./pricing";
 import type { AppSettings } from "./settings";
+import { getStoreLogos } from "./flyers";
 import { storesByRecentUse } from "./stores";
+import { findLogo } from "@/core/store-icons";
 
 export interface LogProduct {
   id: number;
@@ -31,11 +33,13 @@ export async function getLogContext(
   settings: AppSettings,
   params: { product?: number; list?: number; edit?: number },
 ) {
-  const [pricing, stores, packs] = await Promise.all([
+  const [pricing, storeRows, packs, logos] = await Promise.all([
     priceProducts(null, settings, { withFlyers: false }),
     storesByRecentUse(),
     db.packSize.findMany({ include: { store: true } }),
+    getStoreLogos(),
   ]);
+  const stores = storeRows.map((s) => ({ ...s, logo: findLogo(logos, s.name) }));
   const products: LogProduct[] = [...pricing.values()].map((p) => ({ id: p.productId, name: p.name, baseline: p.baseline, packs: {} }));
   const byId = new Map(products.map((p) => [p.id, p]));
   for (const pack of packs) {

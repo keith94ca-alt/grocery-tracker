@@ -1,4 +1,4 @@
-import { AwayTag, Card, Chevron, Empty, PageHeader, Row, Section, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, Card, Chevron, DealPhoto, Empty, PageHeader, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { getProductSummaries } from "@/server/queries";
@@ -42,11 +42,17 @@ export default async function ItemsPage() {
                       )}
                       {p.best && (
                         <p className="truncate text-[12px]">
+                          <StoreIcon name={p.best.storeName} logo={p.best.storeLogo} size="xs" className="mr-1 -mt-0.5" />
                           This week: {p.best.storeName} <UnitPrice price={p.best.price} pref={settings.unitPref} />
                         </p>
                       )}
                     </div>
-                    {p.best && <VerdictPill verdict={p.best.judgement.verdict} delta={p.best.judgement.delta} />}
+                    {p.best && (
+                      <>
+                        <DealPhoto src={p.best.imageUrl} className="h-10 w-10 rounded-lg ring-1 ring-line" />
+                        <VerdictPill verdict={p.best.judgement.verdict} delta={p.best.judgement.delta} />
+                      </>
+                    )}
                     <Chevron />
                   </Row>
                 ))}

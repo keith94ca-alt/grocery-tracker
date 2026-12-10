@@ -30,6 +30,7 @@ export interface SpecialView {
   validTo: string | null;
   imageUrl: string | null;
   pageUrl: string | null;
+  storeLogo: string | null;
   judgement: Judgement;
   confirmed: boolean;
 }
@@ -147,6 +148,7 @@ export async function priceProducts(
         validTo: item.validTo,
         imageUrl: item.imageUrl,
         pageUrl: item.pageUrl,
+        storeLogo: item.merchantLogo,
         judgement: judge(price, baseline, settings.verdict, packSize),
         confirmed: rule === "confirmed",
       });

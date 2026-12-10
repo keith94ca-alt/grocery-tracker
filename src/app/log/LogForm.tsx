@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePriceAction, savePriceAction } from "@/app/actions";
-import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, VerdictPill } from "@/components/ui";
+import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
@@ -45,7 +45,7 @@ export default function LogForm({
   verdictSettings,
 }: {
   products: LogProduct[];
-  stores: { name: string; local: boolean }[];
+  stores: { name: string; local: boolean; logo: string | null }[];
   initial: LogInitial;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
@@ -156,8 +156,9 @@ export default function LogForm({
                     setStoreName(s.name);
                     prefill(productName, s.name);
                   }}
-                  className={`h-8 rounded-full px-3 text-[13px] font-semibold ${on ? "bg-ink text-white" : "bg-chip text-ink"}`}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[13px] font-semibold ${on ? "bg-ink text-white" : "bg-chip text-ink"}`}
                 >
+                  <StoreIcon name={s.name} logo={s.logo} size="sm" className="rounded-full" />
                   {s.name}
                 </button>
               );

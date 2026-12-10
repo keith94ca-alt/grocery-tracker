@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, PageHeader, Row, SaleTag, Section, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, PageHeader, Row, SaleTag, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { CATEGORIES } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { describeInput } from "@/core/prices";
+import { findLogo } from "@/core/store-icons";
 import { judge } from "@/core/verdict";
+import { getStoreLogos } from "@/server/flyers";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
@@ -16,7 +18,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const productId = Number(id);
   if (!Number.isInteger(productId)) notFound();
   const settings = await getSettings();
-  const product = await getProductDetail(productId, settings);
+  const [product, logos] = await Promise.all([getProductDetail(productId, settings), getStoreLogos()]);
   if (!product) notFound();
 
   const { baseline } = product;
@@ -44,7 +46,10 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         <Card className="px-4 py-4">
           {baseline ? (
             <>
-              <UnitPrice price={baseline} pref={pref} size="lg" />
+              <div className="flex items-center justify-between gap-3">
+                <UnitPrice price={baseline} pref={pref} size="lg" />
+                <StoreIcon name={baseline.storeName} logo={findLogo(logos, baseline.storeName)} size="lg" />
+              </div>
               <p className="mt-1 text-[13px] text-muted">
                 Lowest regular price at {baseline.storeName}, {formatDate(baseline.paidOn)}.
                 {baseline.stale && ` Nothing logged in the last ${settings.verdict.windowMonths} months, so older prices are used.`}
@@ -80,6 +85,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
               const j = judge(h, baseline, settings.verdict, product.storePacks[h.storeId] ?? product.packSize);
               return (
                 <Row key={h.id} href={`/log?edit=${h.id}`} className="items-start">
+                  <StoreIcon name={h.storeName} logo={findLogo(logos, h.storeName)} size="md" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">
                       {h.storeName}
@@ -116,6 +122,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           <Card>
             {product.packSizes.map((p) => (
               <Row key={p.id}>
+                <StoreIcon name={p.storeName} logo={findLogo(logos, p.storeName)} size="sm" />
                 <p className="min-w-0 flex-1 text-[14px]">
                   <span className="font-semibold">{p.storeName}</span>
                   <span className="text-muted">

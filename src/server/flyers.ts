@@ -3,6 +3,7 @@ import { toFlyerItem } from "@/core/flyer";
 import { flyerWeekStart } from "@/core/flyer-week";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { flyerKey } from "@/core/match";
+import { logoKey } from "@/core/store-icons";
 import { db } from "./db";
 import { mapLimit, searchFlipp } from "./flipp";
 import { getSettings } from "./settings";
@@ -100,6 +101,7 @@ async function runQueries(queries: string[], { force = false }: { force?: boolea
           validTo: f.validTo,
           imageUrl: f.imageUrl,
           pageUrl: f.pageUrl,
+          merchantLogo: f.merchantLogo,
         };
         await db.flyerItem.upsert({
           where: { weekId_flippId: { weekId: week.id, flippId: String(f.flippId) } },
@@ -123,7 +125,29 @@ async function runQueries(queries: string[], { force = false }: { force?: boolea
       });
     }
   });
+  if (todo.length > 0) invalidateStoreLogos();
   return { weekStart: week.weekStart, searched: todo.length, failed, items };
+}
+
+let logoCache: { at: number; logos: Record<string, string> } | null = null;
+
+export function invalidateStoreLogos() {
+  logoCache = null;
+}
+
+/** Flipp's logo for every store seen in the flyers, keyed by logoKey(name); newest wins. */
+export async function getStoreLogos(): Promise<Record<string, string>> {
+  if (logoCache && Date.now() - logoCache.at < 10 * 60 * 1000) return logoCache.logos;
+  const rows = await db.flyerItem.findMany({
+    where: { merchantLogo: { not: null } },
+    select: { storeName: true, merchantLogo: true },
+    distinct: ["storeName"],
+    orderBy: { id: "desc" },
+  });
+  const logos: Record<string, string> = {};
+  for (const r of rows) if (r.merchantLogo) logos[logoKey(r.storeName)] ??= r.merchantLogo;
+  logoCache = { at: Date.now(), logos };
+  return logos;
 }
 
 export async function refreshFlyers(opts: { force?: boolean } = {}) {
