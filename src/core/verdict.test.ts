@@ -34,10 +34,20 @@ describe("findBaseline", () => {
     expect(b?.stale).toBe(false);
   });
 
-  it("falls back to the latest older price, flagged stale", () => {
+  it("falls back to the lowest price in the window before the last purchase, flagged stale", () => {
     const b = findBaseline(history, "mass", "2026-12-10");
     expect(b?.storeName).toBe("Costco");
     expect(b?.stale).toBe(true);
+  });
+
+  it("the fallback picks the lowest, not the newest (test-env ground beef case)", () => {
+    const beef = [paid(1379, 1, "kg", "Costco", "2026-03-12"), paid(849, 1, "lb", "Stemmlers", "2026-03-19")];
+    expect(findBaseline(beef, "mass", "2026-12-10")?.storeName).toBe("Costco");
+  });
+
+  it("the fallback ignores prices from long before the last purchase", () => {
+    const old = [paid(500, 1, "kg", "Costco", "2025-01-10"), paid(900, 1, "kg", "FreshCo", "2026-03-01")];
+    expect(findBaseline(old, "mass", "2026-12-10")?.storeName).toBe("FreshCo");
   });
 
   it("ignores future-dated prices and other kinds", () => {

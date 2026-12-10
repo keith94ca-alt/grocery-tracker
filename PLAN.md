@@ -23,7 +23,7 @@ meal ideas, inflation stats, dashboards for their own sake.
 | Devices | Android, home-screen web app (PWA). |
 | Flyer area | Burlington, postal code L7L 7J5. |
 | Away stores | Prices logged elsewhere (e.g. Kitchener) are kept and judged, never used as the baseline or the "where to buy" plan. |
-| Baseline | Lowest **regular** price paid at a **local** store in the last 6 months. If none, the latest older one, flagged. |
+| Baseline | Lowest **regular** price paid at a **local** store in the last 6 months. If none, the lowest in the 6 months before the last purchase, flagged as older. |
 | Verdict | Good (≥5% cheaper), ≈ (within ±5%), Skip (≥5% dearer), ? (units can't be compared), New (no baseline). Thresholds are settings. |
 | Units | Stored as cents + grams / mL / count. Shown kg first with lb in brackets; household can flip to lb first. Never compare each vs per kg without a pack size. |
 | Database | New file `/data/grocery-v2.db` (`V2_DATABASE_URL`). v1's `/data/prices.db` is only read by the importer and stays as the rollback. |

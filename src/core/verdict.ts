@@ -3,11 +3,11 @@
  * actually paid.
  *
  * Baseline: the lowest REGULAR (not sale) price paid at a LOCAL store within the
- * last `windowMonths` months. If nothing was paid in that window, the most
- * recent older regular local price is used and flagged `stale` so the UI can
- * say so. Prices paid elsewhere (e.g. while visiting Kitchener) are kept as a
- * record and judged against the baseline, but never become the baseline,
- * because you can't shop there.
+ * last `windowMonths` months. If nothing was paid in that window, the same rule
+ * is applied to the window ending at the most recent purchase, and the result
+ * is flagged `stale` so the UI can say so. Prices paid elsewhere (e.g. while
+ * visiting Kitchener) are kept as a record and judged against the baseline, but
+ * never become the baseline, because you can't shop there.
  */
 import { type NormalizedPrice, type PackSize, toKind } from "./prices";
 import type { Kind } from "./units";
@@ -48,25 +48,26 @@ export function findBaseline(
   settings: VerdictSettings = DEFAULT_VERDICT_SETTINGS,
   packSize?: PackSize | null,
 ): Baseline | null {
-  const since = addMonths(today, -settings.windowMonths);
-  let best: Baseline | null = null;
-  let latestOld: Baseline | null = null;
+  const eligible: Omit<Baseline, "stale">[] = [];
   for (const p of paid) {
     if (p.isSale || !p.local || p.paidOn > today) continue;
     const converted = toKind(p, kind, packSize);
-    if (!converted) continue;
-    const candidate = { ...converted, storeName: p.storeName, paidOn: p.paidOn };
-    if (p.paidOn >= since) {
-      if (!best || candidate.centsPerCanonical < best.centsPerCanonical) best = { ...candidate, stale: false };
-    } else if (
-      !latestOld ||
-      p.paidOn > latestOld.paidOn ||
-      (p.paidOn === latestOld.paidOn && candidate.centsPerCanonical < latestOld.centsPerCanonical)
-    ) {
-      latestOld = { ...candidate, stale: true };
-    }
+    if (converted) eligible.push({ ...converted, storeName: p.storeName, paidOn: p.paidOn });
   }
-  return best ?? latestOld;
+  if (eligible.length === 0) return null;
+
+  const lowestBetween = (from: string, to: string) =>
+    eligible
+      .filter((p) => p.paidOn >= from && p.paidOn <= to)
+      .reduce<Omit<Baseline, "stale"> | null>((a, b) => (!a || b.centsPerCanonical < a.centsPerCanonical ? b : a), null);
+
+  const recent = lowestBetween(addMonths(today, -settings.windowMonths), today);
+  if (recent) return { ...recent, stale: false };
+
+  // Nothing recent: apply the same rule to the window ending at the last purchase.
+  const last = eligible.reduce((a, b) => (b.paidOn > a ? b.paidOn : a), eligible[0]!.paidOn);
+  const older = lowestBetween(addMonths(last, -settings.windowMonths), last);
+  return older ? { ...older, stale: true } : null;
 }
 
 export interface Judgement {
