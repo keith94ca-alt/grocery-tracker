@@ -1,0 +1,44 @@
+import "server-only";
+import { db } from "./db";
+import { flyerStatus, maybeRefreshFlyers } from "./flyers";
+import { type SpecialView, priceProducts } from "./pricing";
+import type { AppSettings } from "./settings";
+import type { Baseline } from "@/core/verdict";
+
+export interface SpecialsRow {
+  productId: number;
+  name: string;
+  best: SpecialView;
+  others: number;
+  onList: boolean;
+  baseline: Baseline | null;
+}
+
+const VERDICT_ORDER = { good: 0, same: 1, skip: 2, unknown: 3, new: 4 } as const;
+
+/** This week's specials on things the household buys, best deals first. */
+export async function getSpecialsView(settings: AppSettings) {
+  maybeRefreshFlyers();
+  const [pricing, list, status] = await Promise.all([
+    priceProducts(null, settings),
+    db.listItem.findMany({ where: { checked: false }, select: { productId: true } }),
+    flyerStatus(),
+  ]);
+  const onList = new Set(list.map((l) => l.productId));
+  const rows: SpecialsRow[] = [];
+  for (const p of pricing.values()) {
+    if (!p.best) continue;
+    rows.push({ productId: p.productId, name: p.name, best: p.best, others: p.specials.length - 1, onList: onList.has(p.productId), baseline: p.baseline });
+  }
+  rows.sort(
+    (a, b) =>
+      VERDICT_ORDER[a.best.judgement.verdict] - VERDICT_ORDER[b.best.judgement.verdict] ||
+      (a.best.judgement.delta ?? 0) - (b.best.judgement.delta ?? 0) ||
+      a.name.localeCompare(b.name),
+  );
+  return {
+    good: rows.filter((r) => r.best.judgement.verdict === "good"),
+    other: rows.filter((r) => r.best.judgement.verdict !== "good"),
+    status,
+  };
+}

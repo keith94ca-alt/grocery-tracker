@@ -1,0 +1,50 @@
+/**
+ * "Where to buy this week": group what's left on the list by the store with a
+ * good special, and send the rest to wherever you usually pay least.
+ */
+import type { Verdict } from "./verdict";
+
+export interface PlanInput {
+  name: string;
+  special: { storeName: string; verdict: Verdict; delta: number | null } | null;
+  usualStore: string | null;
+}
+
+export interface StorePlan {
+  storeName: string;
+  items: { name: string; delta: number | null }[];
+}
+
+export interface ShoppingPlan {
+  /** Stores with good specials, most items first, then biggest saving. */
+  specials: StorePlan[];
+  /** Items with no good special, grouped by where you usually pay least. */
+  usual: StorePlan[];
+  /** Items with neither a good special nor a usual store. */
+  unknown: string[];
+}
+
+function group(entries: { store: string; name: string; delta: number | null }[]): StorePlan[] {
+  const map = new Map<string, StorePlan>();
+  for (const e of entries) {
+    const p = map.get(e.store) ?? { storeName: e.store, items: [] };
+    p.items.push({ name: e.name, delta: e.delta });
+    map.set(e.store, p);
+  }
+  const saving = (p: StorePlan) => p.items.reduce((s, i) => s + (i.delta ?? 0), 0);
+  return [...map.values()].sort(
+    (a, b) => b.items.length - a.items.length || saving(a) - saving(b) || a.storeName.localeCompare(b.storeName),
+  );
+}
+
+export function buildPlan(rows: PlanInput[]): ShoppingPlan {
+  const specials: { store: string; name: string; delta: number | null }[] = [];
+  const usual: { store: string; name: string; delta: number | null }[] = [];
+  const unknown: string[] = [];
+  for (const r of rows) {
+    if (r.special && r.special.verdict === "good") specials.push({ store: r.special.storeName, name: r.name, delta: r.special.delta });
+    else if (r.usualStore) usual.push({ store: r.usualStore, name: r.name, delta: null });
+    else unknown.push(r.name);
+  }
+  return { specials: group(specials), usual: group(usual), unknown };
+}

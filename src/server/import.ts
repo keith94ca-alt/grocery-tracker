@@ -1,6 +1,7 @@
 import "server-only";
 import { convertV1, type ImportReport } from "@/core/import-v1";
 import { db } from "./db";
+import { findOrCreateProduct } from "./products";
 import { readV1 } from "./v1-source";
 
 export class ImportBlockedError extends Error {}
@@ -61,14 +62,22 @@ export async function importFromV1({ replace }: { replace: boolean }): Promise<I
       })),
     });
 
-    await tx.listItem.createMany({
-      data: converted.list.map((l) => ({
-        name: l.name,
-        productId: l.productV1Id !== null ? (productIdByV1.get(l.productV1Id) ?? null) : null,
-        checked: l.checked,
-        sortOrder: l.sortOrder,
-      })),
-    });
+    // v1 allowed free-text list entries; in v2 every list item is an item, so
+    // its flyer specials and prices can be shown.
+    let created = 0;
+    for (const l of converted.list) {
+      let productId = l.productV1Id !== null ? (productIdByV1.get(l.productV1Id) ?? null) : null;
+      if (productId === null) {
+        const before = await tx.product.count();
+        productId = (await findOrCreateProduct(l.name, tx)).id;
+        if ((await tx.product.count()) > before) created++;
+      }
+      await tx.listItem.create({ data: { name: l.name, productId, checked: l.checked, sortOrder: l.sortOrder } });
+    }
+    if (created > 0) {
+      converted.report.products += created;
+      converted.report.notes.push(`${created} list entr${created === 1 ? "y" : "ies"} had no item in v1 and became new items.`);
+    }
   });
 
   return { ...converted.report, source: v1.source };

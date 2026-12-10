@@ -2,6 +2,7 @@
  * Convert v1 data (rows read from the old SQLite file) into v2 records.
  * Pure: no database access, so it can be tested against real-shaped rows.
  */
+import { CATEGORIES, guessCategory } from "./categories";
 import { v1TimestampToDate } from "./dates";
 import { dollarsToCents, normalize } from "./prices";
 import type { Kind, UnitCode } from "./units";
@@ -100,6 +101,14 @@ const KIND_OF_V1_UNIT = (u: string | null): Kind | null => {
   return m.unit === "each" ? "count" : m.unit === "L" || m.unit === "mL" ? "volume" : "mass";
 };
 
+/** v1's category if it's one of ours (any case), otherwise a guess from the name. */
+function v2Category(item: V1Item): string {
+  const v1 = item.category?.trim().toLowerCase();
+  const known = CATEGORIES.find((c) => c.toLowerCase() === v1);
+  if (known && known !== "Other") return known;
+  return guessCategory(item.name);
+}
+
 export function storeKey(name: string): string {
   return name.trim().toLowerCase().replace(/[.'’]/g, "").replace(/\s+/g, " ");
 }
@@ -178,7 +187,7 @@ export function convertV1(data: V1Data): V2Import {
     if (kind && fromItem && kind !== fromItem) {
       notes.push(`${item.name}: v1 said "${item.unit}" but it was bought by ${kind === "mass" ? "weight" : kind}, so it's tracked by ${kind === "mass" ? "weight" : kind}.`);
     }
-    return { v1Id: item.id, name: item.name.trim(), category: item.category?.trim() || "Other", kind: kind ?? fromItem ?? "count" };
+    return { v1Id: item.id, name: item.name.trim(), category: v2Category(item), kind: kind ?? fromItem ?? "count" };
   });
 
   const targets = data.items.filter((i) => i.targetPrice && i.targetPrice > 0).length;

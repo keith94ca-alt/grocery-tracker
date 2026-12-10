@@ -52,6 +52,29 @@ describe("parseFlyerPrice", () => {
     expect(parseFlyerPrice(item({ name: "Dempster's 5 Grain Bread" }))?.source).toBe("item");
   });
 
+  it("real Flipp formats (Burlington, Dec 2026)", () => {
+    // per-kg price printed in post_price_text; current_price is per lb
+    expect(parseFlyerPrice(item({ name: "MEDIUM GROUND BEEF", current_price: 5.88, post_price_text: "12.96/KG" }))?.input).toEqual({
+      priceCents: 1296,
+      quantity: 1,
+      unit: "kg",
+    });
+    expect(perCanonical(item({ name: "CHICKEN THIGHS", current_price: 6.44, post_price_text: "lb $14.20/kg" }))).toBe("$14.20/kg");
+    expect(parseFlyerPrice(item({ current_price: 4.88, post_price_text: "/lb or ea." }))?.input.unit).toBe("lb");
+    expect(parseFlyerPrice(item({ name: "Cereal", current_price: 7, pre_price_text: "Buy 2 for" }))?.input).toEqual({
+      priceCents: 700,
+      quantity: 2,
+      unit: "each",
+    });
+    expect(parseSizeFromName("BURNBRAE FARMS WHITE EGGS (EXTRA LARGE), 12pcs")).toEqual({ quantity: 12, unit: "each" });
+    expect(parseSizeFromName("GENERAL MILLS FAMILY SIZE CEREAL, 317-778 G")).toBeNull();
+    expect(parseSizeFromName("MILK 2 GO MILK, 6X200ML")).toEqual({ quantity: 1200, unit: "mL" });
+    expect(parseSizeFromName("Springvale Beef Strip Loin Steaks 290 g (0.64 lb) x 10 pack")).toEqual({ quantity: 2900, unit: "g" });
+    expect(parseSizeFromName("Kirkland Signature Chicken Breast Canned, 6 × 354 g")).toEqual({ quantity: 2124, unit: "g" });
+    expect(parseSizeFromName("Sparkling water 355 mL x 12")).toEqual({ quantity: 4260, unit: "mL" });
+    expect(parseFlyerPrice(item({ name: "Ground Beef", current_price: 6.99, post_price_text: "/pkg" }))?.source).toBe("item");
+  });
+
   it("skips items with no real price", () => {
     expect(parseFlyerPrice(item({ current_price: null }))).toBeNull();
     expect(parseFlyerPrice(item({ current_price: 0 }))).toBeNull();
@@ -64,6 +87,12 @@ describe("flyerPriceText / toFlyerItem", () => {
     expect(flyerPriceText(item({ current_price: 4.49, post_price_text: "LB" }))).toBe("$4.49/lb");
     expect(flyerPriceText(item({ current_price: 7, pre_price_text: "2/" }))).toBe("2/$7.00");
     expect(flyerPriceText(item({ current_price: 5.99 }))).toBe("$5.99");
+    expect(flyerPriceText(item({ current_price: 5.88, post_price_text: "12.96/KG" }))).toBe("$5.88 ($12.96/kg)");
+    expect(flyerPriceText(item({ current_price: 42.98, post_price_text: "Case" }))).toBe("$42.98 case");
+    expect(flyerPriceText(item({ current_price: 3.99, pre_price_text: "Scene+ Member Pricing" }))).toBe("Scene+ Member Pricing $3.99");
+    expect(flyerPriceText(item({ current_price: 6.44, post_price_text: "lb $14.20/kg" }))).toBe("$6.44/lb ($14.20/kg)");
+    expect(flyerPriceText(item({ current_price: 4.88, post_price_text: "/lb or ea." }))).toBe("$4.88/lb or ea.");
+    expect(flyerPriceText(item({ current_price: 7, pre_price_text: "2/" }))).toBe("2/$7.00");
   });
   it("maps the fields we keep", () => {
     const f = toFlyerItem(item({ id: 42, name: " Chicken Thighs ", merchant_name: "Sobeys", current_price: 4.49, post_price_text: "lb" }));

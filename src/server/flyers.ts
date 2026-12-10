@@ -1,0 +1,197 @@
+import "server-only";
+import { toFlyerItem } from "@/core/flyer";
+import { flyerWeekStart } from "@/core/flyer-week";
+import { includedFlyerStores } from "@/core/flyer-stores";
+import { flyerKey } from "@/core/match";
+import { db } from "./db";
+import { mapLimit, searchFlipp } from "./flipp";
+import { getSettings } from "./settings";
+
+const CONCURRENCY = 3;
+/** Failed searches are retried after this long. */
+const RETRY_FAILED_MS = 30 * 60 * 1000;
+
+export function normalizeQuery(q: string): string {
+  return q.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+export async function currentWeek(postalCode?: string) {
+  const postal = postalCode ?? (await getSettings()).postalCode;
+  const weekStart = flyerWeekStart();
+  return db.flyerWeek.upsert({
+    where: { weekStart_postalCode: { weekStart, postalCode: postal } },
+    update: {},
+    create: { weekStart, postalCode: postal },
+  });
+}
+
+/** Search text for everything we care about: every product and every open list item. */
+export async function wantedQueries(): Promise<string[]> {
+  const [products, list] = await Promise.all([
+    db.product.findMany({ select: { name: true } }),
+    db.listItem.findMany({ where: { checked: false }, select: { name: true } }),
+  ]);
+  return [...new Set([...products, ...list].map((p) => normalizeQuery(p.name)).filter(Boolean))];
+}
+
+export interface RefreshResult {
+  weekStart: string;
+  searched: number;
+  failed: number;
+  items: number;
+}
+
+// Refreshes run one after another; each skips searches already done this week.
+let chain: Promise<unknown> = Promise.resolve();
+
+/** Run the Flipp searches this week still needs (or all of them with `force`). */
+export function ensureFlyerQueries(queries: string[], opts: { force?: boolean } = {}): Promise<RefreshResult> {
+  const run = chain.then(() => runQueries(queries, opts));
+  chain = run.catch(() => undefined);
+  return run;
+}
+
+let lastCheck = 0;
+
+/**
+ * Fire-and-forget: make sure this week's flyers are fetched for everything we
+ * buy. Cheap to call often (checks at most every `minGapMs`).
+ */
+export function maybeRefreshFlyers(minGapMs = 5 * 60 * 1000): void {
+  if (Date.now() - lastCheck < minGapMs) return;
+  lastCheck = Date.now();
+  refreshFlyers()
+    .then((r) => {
+      if (r.searched > 0) console.log(`[flyers] week ${r.weekStart}: ${r.searched} searches, ${r.items} items, ${r.failed} failed`);
+    })
+    .catch((e) => console.warn("[flyers]", String(e)));
+}
+
+async function runQueries(queries: string[], { force = false }: { force?: boolean }): Promise<RefreshResult> {
+  const week = await currentWeek();
+  const done = await db.flyerQuery.findMany({ where: { weekId: week.id } });
+  const byQuery = new Map(done.map((q) => [q.query, q]));
+  const todo = [...new Set(queries.map(normalizeQuery).filter(Boolean))].filter((q) => {
+    if (force) return true;
+    const prev = byQuery.get(q);
+    return !prev || (!prev.ok && Date.now() - prev.fetchedAt.getTime() > RETRY_FAILED_MS);
+  });
+
+  let failed = 0;
+  let items = 0;
+  await mapLimit(todo, CONCURRENCY, async (query) => {
+    try {
+      const raw = await searchFlipp(query, week.postalCode);
+      const parsed = raw.map(toFlyerItem).filter((i) => i !== null);
+      for (const f of parsed) {
+        const data = {
+          name: f.name,
+          flyerKey: flyerKey(f.name),
+          storeName: f.storeName,
+          priceText: f.priceText,
+          priceCents: f.parsed.input.priceCents,
+          quantity: f.parsed.input.quantity,
+          unit: f.parsed.input.unit,
+          kind: f.normalized.kind,
+          centsPerCanonical: f.normalized.centsPerCanonical,
+          sizeKnown: f.parsed.sizeKnown,
+          saleStory: f.saleStory,
+          validFrom: f.validFrom,
+          validTo: f.validTo,
+          imageUrl: f.imageUrl,
+          pageUrl: f.pageUrl,
+        };
+        await db.flyerItem.upsert({
+          where: { weekId_flippId: { weekId: week.id, flippId: String(f.flippId) } },
+          update: data,
+          create: { weekId: week.id, flippId: String(f.flippId), ...data },
+        });
+      }
+      items += parsed.length;
+      await db.flyerQuery.upsert({
+        where: { weekId_query: { weekId: week.id, query } },
+        update: { ok: true, itemCount: parsed.length, fetchedAt: new Date() },
+        create: { weekId: week.id, query, ok: true, itemCount: parsed.length },
+      });
+    } catch (e) {
+      failed++;
+      console.warn(`[flyers] ${String(e)}`);
+      await db.flyerQuery.upsert({
+        where: { weekId_query: { weekId: week.id, query } },
+        update: { ok: false, fetchedAt: new Date() },
+        create: { weekId: week.id, query, ok: false },
+      });
+    }
+  });
+  return { weekStart: week.weekStart, searched: todo.length, failed, items };
+}
+
+export async function refreshFlyers(opts: { force?: boolean } = {}) {
+  return ensureFlyerQueries(await wantedQueries(), opts);
+}
+
+/** This week's flyer items that are still valid, from included stores. */
+export async function activeFlyerItems() {
+  const settings = await getSettings();
+  const week = await currentWeek(settings.postalCode);
+  const nowIso = new Date().toISOString();
+  const all = await db.flyerItem.findMany({ where: { weekId: week.id } });
+  const merchants = [...new Set(all.map((i) => i.storeName))].sort();
+  const included = includedFlyerStores(merchants, settings.flyerStores);
+  const valid = (s: string | null, cmp: (iso: string) => boolean) => {
+    if (!s) return true;
+    const t = new Date(s);
+    return Number.isNaN(t.getTime()) || cmp(t.toISOString());
+  };
+  const items = all.filter(
+    (i) =>
+      included.has(i.storeName) &&
+      valid(i.validTo, (iso) => iso >= nowIso) &&
+      valid(i.validFrom, (iso) => iso <= nowIso),
+  );
+  return { week, items, merchants, included };
+}
+
+export async function flyerStatus() {
+  const settings = await getSettings();
+  const week = await currentWeek(settings.postalCode);
+  const [queries, items] = await Promise.all([
+    db.flyerQuery.findMany({ where: { weekId: week.id }, orderBy: { fetchedAt: "desc" } }),
+    db.flyerItem.findMany({ where: { weekId: week.id }, select: { storeName: true } }),
+  ]);
+  const merchants = [...new Set(items.map((i) => i.storeName))].sort();
+  return {
+    weekStart: week.weekStart,
+    postalCode: week.postalCode,
+    searches: queries.length,
+    failedSearches: queries.filter((q) => !q.ok).length,
+    items: items.length,
+    lastFetched: queries[0]?.fetchedAt ?? null,
+    merchants,
+    included: [...includedFlyerStores(merchants, settings.flyerStores)].sort(),
+  };
+}
+
+export async function setMatchRule(productId: number, key: string, status: "confirmed" | "rejected" | null) {
+  if (status === null) {
+    await db.matchRule.deleteMany({ where: { productId, flyerKey: key } });
+    return;
+  }
+  await db.matchRule.upsert({
+    where: { productId_flyerKey: { productId, flyerKey: key } },
+    update: { status },
+    create: { productId, flyerKey: key, status },
+  });
+}
+
+export async function setFlyerSize(key: string, storeName: string, size: { quantity: number; unit: string } | null) {
+  if (!size) {
+    await db.flyerSize.deleteMany({ where: { flyerKey: key, storeName } });
+    return;
+  }
+  await db.flyerSize.upsert({
+    where: { flyerKey_storeName: { flyerKey: key, storeName } },
+    update: size,
+    create: { flyerKey: key, storeName, ...size },
+  });
+}

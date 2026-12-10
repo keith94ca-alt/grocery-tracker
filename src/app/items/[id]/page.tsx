@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AwayTag, Card, Empty, PageHeader, Row, SaleTag, Section, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, PageHeader, Row, SaleTag, Section, UnitPrice, VerdictPill } from "@/components/ui";
+import { CATEGORIES } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { describeInput } from "@/core/prices";
+import { judge } from "@/core/verdict";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
+import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
 
 const KIND_LABEL = { mass: "by weight", volume: "by volume", count: "per item" } as const;
 
@@ -13,10 +16,11 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   const productId = Number(id);
   if (!Number.isInteger(productId)) notFound();
   const settings = await getSettings();
-  const product = await getProductDetail(productId, settings.verdict);
+  const product = await getProductDetail(productId, settings);
   if (!product) notFound();
 
   const { baseline } = product;
+  const pref = settings.unitPref;
 
   return (
     <>
@@ -29,14 +33,21 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         title={product.name}
       />
 
+      <div className="mb-5 grid grid-cols-2 gap-2">
+        <AddToListButton name={product.name} onList={product.onList} />
+        <Link href={`/log?product=${product.productId}`} className={BTN_SECONDARY}>
+          Log a price
+        </Link>
+      </div>
+
       <Section title="What we usually pay">
         <Card className="px-4 py-4">
           {baseline ? (
             <>
-              <UnitPrice price={baseline} pref={settings.unitPref} size="lg" />
+              <UnitPrice price={baseline} pref={pref} size="lg" />
               <p className="mt-1 text-[13px] text-muted">
                 Lowest regular price at {baseline.storeName}, {formatDate(baseline.paidOn)}.
-                {baseline.stale && ` Nothing logged in the last ${settings.verdict.windowMonths} months, so this older price is used.`}
+                {baseline.stale && ` Nothing logged in the last ${settings.verdict.windowMonths} months, so older prices are used.`}
               </p>
             </>
           ) : (
@@ -47,40 +58,87 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </Card>
       </Section>
 
+      <Section title={`On special this week · ${product.specials.length}`}>
+        {product.specials.length === 0 ? (
+          <Empty>Not in this week&apos;s flyers.</Empty>
+        ) : (
+          <Card>
+            {product.specials.map((s) => (
+              <SpecialRow key={s.flyerItemId} special={s} productId={product.productId} pref={pref} />
+            ))}
+          </Card>
+        )}
+        {product.rejected.length > 0 && <HiddenMatches productId={product.productId} keys={product.rejected} />}
+      </Section>
+
       <Section title={`Paid · ${product.history.length}`}>
         {product.history.length === 0 ? (
           <Empty>No prices logged yet.</Empty>
         ) : (
           <Card>
-            {product.history.map((h) => (
-              <Row key={h.id} className="items-start">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">
-                    {h.storeName}
-                    {!h.local && <AwayTag />}
-                    {h.isSale && <SaleTag />}
-                  </p>
-                  <p className="text-[12px] text-muted">
-                    {formatDate(h.paidOn)} · paid {describeInput(h.input)}
-                  </p>
-                  {h.note && <p className="mt-0.5 text-[12px] italic text-muted">{h.note}</p>}
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-[13px]">
-                    <UnitPrice price={h} pref={settings.unitPref} />
-                  </p>
-                  <div className="mt-1">
-                    <VerdictPill verdict={h.judgement.verdict} delta={h.judgement.delta} />
+            {product.history.map((h) => {
+              const j = judge(h, baseline, settings.verdict, product.storePacks[h.storeId] ?? product.packSize);
+              return (
+                <Row key={h.id} href={`/log?edit=${h.id}`} className="items-start">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">
+                      {h.storeName}
+                      {!h.local && <AwayTag />}
+                      {h.isSale && <SaleTag />}
+                    </p>
+                    <p className="text-[12px] text-muted">
+                      {formatDate(h.paidOn)} · paid {describeInput(h.input)}
+                    </p>
+                    {h.note && <p className="mt-0.5 text-[12px] italic text-muted">{h.note}</p>}
                   </div>
-                </div>
-              </Row>
-            ))}
+                  <div className="shrink-0 text-right">
+                    <p className="text-[13px]">
+                      <UnitPrice price={h} pref={pref} />
+                    </p>
+                    <div className="mt-1">
+                      <VerdictPill verdict={j.verdict} delta={j.delta} />
+                    </div>
+                  </div>
+                  <Chevron />
+                </Row>
+              );
+            })}
           </Card>
         )}
         <p className="mt-2 text-[12px] leading-snug text-muted">
-          Each price is compared with your usual (lowest regular local) price. Prices from away stores are kept as a
-          record and compared too, but never become your usual.
+          Tap a price to fix or delete it. Prices from away stores are kept as a record and compared too, but never
+          become your usual.
         </p>
+      </Section>
+
+      {product.packSizes.length > 0 && (
+        <Section title="Remembered sizes">
+          <Card>
+            {product.packSizes.map((p) => (
+              <Row key={p.id}>
+                <p className="min-w-0 flex-1 text-[14px]">
+                  <span className="font-semibold">{p.storeName}</span>
+                  <span className="text-muted">
+                    {" "}
+                    · {Number(p.quantity.toFixed(3))} {p.unit}
+                  </span>
+                </p>
+                <DeletePackButton id={p.id} />
+              </Row>
+            ))}
+          </Card>
+        </Section>
+      )}
+
+      <Section title="Edit item">
+        <ItemEditor
+          productId={product.productId}
+          name={product.name}
+          category={product.category}
+          kind={product.kind}
+          categories={[...CATEGORIES]}
+          others={product.otherProducts}
+        />
       </Section>
     </>
   );

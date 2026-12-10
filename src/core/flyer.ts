@@ -57,11 +57,15 @@ export function parseSizeFromName(name: string): { quantity: number; unit: UnitC
   if (single) {
     const unit = parseUnit(single[2]!);
     const qty = parseFloat(single[1]!);
-    if (unit && qty > 0) return { quantity: qty, unit };
+    // Multiplier after the size: "290 g (0.64 lb) x 10 pack", "500 mL x 6"
+    const rest = name.slice((single.index ?? 0) + single[0].length);
+    const after = rest.match(/^\s*(?:\([^)]*\))?\s*[x×]\s*(\d+)\b/i);
+    const times = after ? parseInt(after[1]!, 10) : 1;
+    if (unit && qty > 0 && times > 0) return { quantity: qty * times, unit };
   }
 
-  // Counts: "12 pk", "6 ct", "24 pack"
-  const count = name.match(/(\d+)\s*(?:pk|pack|ct|count)\b/i);
+  // Counts: "12 pk", "6 ct", "24 pack", "12pcs"
+  const count = name.match(/(\d+)\s*(?:pk|pack|ct|count|pcs?|pieces)\b/i);
   if (count) {
     const qty = parseInt(count[1]!, 10);
     if (qty > 0) return { quantity: qty, unit: "each" };
@@ -69,21 +73,38 @@ export function parseSizeFromName(name: string): { quantity: number; unit: UnitC
   return null;
 }
 
-/** A per-weight/volume unit stated in post_price_text: "LB", "/lb", "/kg", "/100 g", "/100ML". */
-function parsePerUnit(postPriceText: string | null | undefined): { quantity: number; unit: UnitCode } | null {
+/**
+ * A per-weight/volume price stated in post_price_text.
+ *  - "LB", "/lb", "/kg", "/100 g", "lb $14.20/kg": current_price is per that unit
+ *  - "12.96/KG": the per-kg price is printed here (current_price is per lb), so
+ *    use the printed one.
+ */
+function parsePerUnit(
+  postPriceText: string | null | undefined,
+): { quantity: number; unit: UnitCode; priceCents?: number } | null {
   if (!postPriceText) return null;
-  const m = postPriceText.trim().match(/^\/?\s*(?:per\s+)?(\d+(?:\.\d+)?)?\s*([a-z]+\.?)/i);
-  if (!m) return null;
-  const unit = parseUnit(m[2]!);
-  if (!unit || kindOf(unit) === "count") return null;
-  const qty = m[1] ? parseFloat(m[1]) : 1;
-  return qty > 0 ? { quantity: qty, unit } : null;
+  const text = postPriceText.trim();
+  const lead = text.match(/^\/?\s*(?:per\s+)?(\d+(?:\.\d+)?)?\s*([a-z]+\.?)/i);
+  if (lead) {
+    const unit = parseUnit(lead[2]!);
+    if (unit && kindOf(unit) !== "count") {
+      const qty = lead[1] ? parseFloat(lead[1]) : 1;
+      if (qty > 0) return { quantity: qty, unit };
+    }
+  }
+  const printed = text.match(/^\$?\s*(\d+\.\d{1,2})\s*\/\s*(?:(\d+)\s*)?(kg|lbs?|g|ml|l)\b/i);
+  if (printed) {
+    const unit = parseUnit(printed[3]!);
+    const qty = printed[2] ? parseFloat(printed[2]) : 1;
+    if (unit && qty > 0) return { quantity: qty, unit, priceCents: dollarsToCents(parseFloat(printed[1]!)) };
+  }
+  return null;
 }
 
-/** Multi-buy count from pre_price_text: "2/", "2 for", "3 /". */
+/** Multi-buy count from pre_price_text: "2/", "2 for", "Buy 2 for", "3 /". */
 function parseMultiBuy(prePriceText: string | null | undefined): number | null {
   if (!prePriceText) return null;
-  const m = prePriceText.trim().match(/^(\d+)\s*(?:\/|for)\s*$/i);
+  const m = prePriceText.trim().match(/^(?:buy\s+)?(\d+)\s*(?:\/|for)\s*$/i);
   if (!m) return null;
   const n = parseInt(m[1]!, 10);
   return n > 1 ? n : null;
@@ -101,7 +122,13 @@ export function parseFlyerPrice(raw: RawFlippItem): ParsedFlyerPrice | null {
   const priceCents = dollarsToCents(price);
 
   const perUnit = parsePerUnit(raw.post_price_text);
-  if (perUnit) return { input: { priceCents, ...perUnit }, source: "per-unit", sizeKnown: true };
+  if (perUnit) {
+    return {
+      input: { priceCents: perUnit.priceCents ?? priceCents, quantity: perUnit.quantity, unit: perUnit.unit },
+      source: "per-unit",
+      sizeKnown: true,
+    };
+  }
 
   const size = parseSizeFromName(raw.name ?? "");
   const multi = parseMultiBuy(raw.pre_price_text);
@@ -120,10 +147,20 @@ export function parseFlyerPrice(raw: RawFlippItem): ParsedFlyerPrice | null {
 export function flyerPriceText(raw: RawFlippItem): string | null {
   const price = toNumber(raw.current_price);
   if (price === null || price <= 0) return null;
-  const pre = (raw.pre_price_text ?? "").trim();
-  const post = (raw.post_price_text ?? "").trim().replace(/^\//, "");
+  const preText = (raw.pre_price_text ?? "").trim().replace(/\s+/g, " ");
+  // "2/$7.00" stays tight; "Scene+ Member Pricing", "Buy 2 for", "from" get a space
+  const pre = !preText ? "" : preText.endsWith("/") ? preText : `${preText} `;
+  const post = (raw.post_price_text ?? "").trim().replace(/^\//, "").toLowerCase();
   const money = formatCents(dollarsToCents(price));
-  return `${pre}${money}${post ? `/${post.toLowerCase()}` : ""}`;
+  if (!post) return `${pre}${money}`;
+  // "12.96/kg" is a second price, not a unit
+  if (/^\$?\d/.test(post)) return `${pre}${money} (${post.startsWith("$") ? "" : "$"}${post})`;
+  const [first = "", ...rest] = post.split(/\s+/);
+  const unitLike = parseUnit(first.replace(/,$/, ""));
+  if (!unitLike) return `${pre}${money} ${post}`;
+  // "lb $14.20/kg": the second price goes in brackets
+  const extra = rest.join(" ");
+  return extra.startsWith("$") ? `${pre}${money}/${first} (${extra})` : `${pre}${money}/${post}`;
 }
 
 export interface FlyerItem {

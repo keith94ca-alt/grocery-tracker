@@ -107,6 +107,21 @@ export function SaleTag() {
   return <span className="ml-1.5 rounded bg-tag px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-ink">sale</span>;
 }
 
+export const BTN =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-semibold text-white active:opacity-80 disabled:opacity-50";
+export const BTN_SECONDARY =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-4 text-sm font-semibold text-ink active:bg-chip disabled:opacity-50";
+export const BTN_SMALL =
+  "inline-flex h-8 items-center justify-center rounded-full bg-chip px-3 text-[12px] font-semibold text-ink active:opacity-70 disabled:opacity-50";
+export const INPUT =
+  "h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink";
+export const LABEL = "mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted";
+
+export function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "bad" | "good" }) {
+  const cls = { muted: "bg-chip text-muted", bad: "bg-bad-bg text-bad", good: "bg-good-bg text-good" }[tone];
+  return <p className={`rounded-xl px-3 py-2 text-[13px] leading-snug ${cls}`}>{children}</p>;
+}
+
 export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{children}</p>;
 }

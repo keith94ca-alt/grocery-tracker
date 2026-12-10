@@ -34,6 +34,7 @@ model Product {
   prices    PricePaid[]
   packSizes PackSize[]
   listItems ListItem[]
+  matchRules MatchRule[]
 }
 
 /// A price the household actually paid, stored as stated
@@ -96,4 +97,87 @@ model ListItem {
 model Setting {
   key   String @id
   value String
+}
+
+/// One week of Flipp flyers (Thursday 6 AM to Wednesday, Toronto time).
+model FlyerWeek {
+  id         Int          @id @default(autoincrement())
+  /// the Thursday that starts the week, YYYY-MM-DD
+  weekStart  String
+  postalCode String
+  createdAt  DateTime     @default(now())
+  queries    FlyerQuery[]
+  items      FlyerItem[]
+
+  @@unique([weekStart, postalCode])
+}
+
+/// A Flipp search we ran this week (one per product / list item name).
+model FlyerQuery {
+  id        Int       @id @default(autoincrement())
+  weekId    Int
+  /// lower-cased search text
+  query     String
+  ok        Boolean
+  itemCount Int       @default(0)
+  fetchedAt DateTime  @default(now())
+  week      FlyerWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
+
+  @@unique([weekId, query])
+}
+
+/// A flyer item as Flipp listed it, with its parsed price. Kept across weeks
+/// as a history of specials.
+model FlyerItem {
+  id                Int       @id @default(autoincrement())
+  weekId            Int
+  /// Flipp's item id (string: it outgrows 32-bit ints)
+  flippId           String
+  name              String
+  /// stable identity of the name across weeks (see core/match.flyerKey)
+  flyerKey          String
+  storeName         String
+  /// the price as printed, e.g. "$4.49/lb"
+  priceText         String
+  priceCents        Int
+  quantity          Float
+  unit              String
+  kind              String
+  centsPerCanonical Float
+  sizeKnown         Boolean
+  saleStory         String?
+  validFrom         String?
+  validTo           String?
+  imageUrl          String?
+  pageUrl           String?
+  week              FlyerWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
+
+  @@unique([weekId, flippId])
+  @@index([weekId, storeName])
+}
+
+/// A household decision about a flyer item for a product, remembered across
+/// weeks by the flyer item's name: "confirmed" or "rejected".
+model MatchRule {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  flyerKey  String
+  status    String
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, flyerKey])
+}
+
+/// Size the household entered for a flyer item Flipp didn't give one for
+/// ("this $7.99 pack is 1.2 kg"), remembered per store by name.
+model FlyerSize {
+  id        Int      @id @default(autoincrement())
+  flyerKey  String
+  storeName String
+  quantity  Float
+  unit      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([flyerKey, storeName])
 }

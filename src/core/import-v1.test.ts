@@ -72,6 +72,21 @@ describe("convertV1", () => {
     expect(result.report.notes.some((n) => n.includes("target price"))).toBe(true);
   });
 
+  it("keeps v1 categories we know and guesses the rest", () => {
+    const r = convertV1({
+      items: [
+        { id: 1, name: "12 Grain Bread", category: null, unit: "each" },
+        { id: 2, name: "Plain yogurt", category: "Other", unit: "each" },
+        { id: 3, name: "Chicken Thighs", category: "meat", unit: "per kg" },
+        { id: 4, name: "Mystery", category: "Stuff", unit: "each" },
+      ],
+      entries: [],
+      list: [],
+      stores: [],
+    });
+    expect(r.products.map((p) => p.category)).toEqual(["Bakery", "Dairy", "Meat", "Other"]);
+  });
+
   it("normalizes store keys", () => {
     expect(storeKey("  St. Jacobs   Market ")).toBe("st jacobs market");
   });

@@ -42,32 +42,35 @@ meal ideas, inflation stats, dashboards for their own sake.
 - [x] Settings: kg/lb first, local/away per store, import
 - [x] Home-screen icon + manifest; service worker that clears v1's caches
 
-### Phase 2: The list
-- [ ] Add items (autocomplete from products, free text allowed), remove, reorder by category
-- [ ] Tick off / untick; tick-off offers "log what we paid" (prefilled)
-- [ ] Both phones stay in sync (refresh on open + every ~15 s while visible), optimistic updates
-- [ ] Each row: last paid + verdict vs usual (flyers come in phase 3)
-- [ ] Create / rename / merge products and stores
+### Phase 2: The list ✅
+- [x] Add items (autocomplete from items, free text creates an item with a guessed category); list grouped by category in store-walk order
+- [x] Tick off / untick / remove / clear ticked; tick-off offers "Log what you paid" (prefilled, saving ticks it off)
+- [x] Both phones stay in sync (refresh on open + every 15 s while visible), optimistic updates with rollback
+- [x] Each row: best special this week + verdict, else usual price, else last paid
+- [x] Rename / recategorize / merge / delete items; rename / merge / delete stores
 
-### Phase 3: Flyers
-- [ ] Weekly Flipp fetch inside the app (Thu 6 AM ET + manual refresh), stored in the DB (FlyerWeek / FlyerItem)
-- [ ] Search Flipp per list item and per product, not 40 generic categories; only chosen stores
-- [ ] Matching with "wrong product" remembered by flyer name (`flyerKey`), confirmations too
-- [ ] List rows: best special in both units + verdict; "Where to buy this week" plan
-- [ ] Item page: every current special next to what we paid
-- [ ] Specials tab: deals on things we buy that aren't on the list
+### Phase 3: Flyers ✅
+- [x] Flipp searches per item (not 40 generic categories), stored per flyer week (Thu 6 AM ET) in FlyerWeek / FlyerQuery / FlyerItem
+- [x] Fetched automatically (in-app scheduler, every 15 min checks for missing searches), on new items, and by "Refresh"
+- [x] Real Burlington formats handled: "12.96/KG", "lb $14.20/kg", "Buy 2 for", "290 g x 10 pack", member prices
+- [x] Grocery chains only by default; store picker in Settings; postal code setting
+- [x] "Not this item" remembered across weeks by flyer name (with undo); add a size to per-item specials so they compare
+- [x] List rows + "Where to buy this week" plan; item page shows every special vs what we paid
+- [x] Specials tab: cheaper-than-usual deals on things we buy, one tap to add to the list
 
-### Phase 4: Logging
-- [ ] Log a price: total + weight, $/lb, $/kg, per 100 g, each (+ pack size), multi-buy, regular/sale, date
-- [ ] Pack sizes remembered per product + store (Costco: next time it's just the price)
-- [ ] Edit / delete prices; history per item
+### Phase 4: Logging ✅
+- [x] Log a price: total + weight, per kg / lb / 100 g / L / 100 mL, each (+ size), multi-buy; regular/sale; date; note
+- [x] Live preview in both units + verdict vs usual before saving
+- [x] Remembers how the item was last bought; pack sizes per item + store (Costco: just the price next time)
+- [x] Edit / delete prices from the item's history
 
 ### Phase 5: Cutover
-- [ ] Offline: list and last-known prices readable with no signal
-- [ ] Backup / export (CSV + JSON) and restore
-- [ ] Settings: thresholds, window, postal code
-- [ ] Import rehearsal from a copy of prod data; a week of real use on the test site
-- [ ] Merge to `main` on Keith's go-ahead; Hermes rebuilds prod; v1 DB kept for rollback
+- [x] Offline: service worker keeps the list, items and prices readable with no signal
+- [x] Backup (JSON) + restore, prices as CSV (both units)
+- [x] Settings: comparison window and band, postal code, flyer stores
+- [ ] Import rehearsal from a copy of prod data (needs Keith / Hermes: prod data isn't reachable from here)
+- [ ] A week of real use on the test site
+- [ ] Merge to `main` on Keith's go-ahead; Hermes rebuilds prod (v2 reads v1's prices.db via Settings > Move over from v1; v1 DB kept for rollback)
 
 ### Later (v2.1+)
 Barcode scan (Chrome on Android has it built in), Thursday push / Hermes digest,

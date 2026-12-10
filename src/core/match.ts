@@ -48,10 +48,23 @@ function containsAll(needles: string[], hay: string[]): boolean {
   return needles.every((n) => hay.some((h) => wordMatches(n, h)));
 }
 
+// Every product is matched against every flyer item on each list refresh, so
+// remember keyword lists instead of re-tokenizing the same names.
+const keywordCache = new Map<string, string[]>();
+function cachedKeywords(text: string): string[] {
+  let k = keywordCache.get(text);
+  if (!k) {
+    if (keywordCache.size > 20_000) keywordCache.clear();
+    k = keywords(text);
+    keywordCache.set(text, k);
+  }
+  return k;
+}
+
 /** True if the flyer item `flyerName` is plausibly the product `productName`. */
 export function matchesProduct(flyerName: string, productName: string): boolean {
-  const flyer = keywords(flyerName);
-  const product = keywords(productName);
+  const flyer = cachedKeywords(flyerName);
+  const product = cachedKeywords(productName);
   if (flyer.length === 0 || product.length === 0) return false;
 
   // 1. Full containment in at least one direction.

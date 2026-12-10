@@ -2,13 +2,10 @@
 
 import { useEffect } from "react";
 
-/**
- * Registers /sw.js. For now it only clears v1's old caches; offline support
- * arrives in a later phase. Phones that installed v1 pick this up automatically.
- */
+/** Registers /sw.js (offline copies of the list and prices; also clears v1's old caches). */
 export default function RegisterServiceWorker() {
   useEffect(() => {
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
   }, []);
   return null;
 }

@@ -1,13 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { ActionResult } from "@/core/action-result";
+import { attempt } from "@/server/action";
 import { db } from "@/server/db";
-import { setSetting } from "@/server/settings";
+import { UserError } from "@/server/errors";
+import { refreshFlyers } from "@/server/flyers";
+import { normalizePostalCode, setSetting } from "@/server/settings";
+import { deleteStore, mergeStores, renameStore } from "@/server/stores";
+
+const refreshAll = () => revalidatePath("/", "layout");
 
 export async function setUnitPreference(formData: FormData) {
   const value = formData.get("unitPref") === "imperial" ? "imperial" : "metric";
   await setSetting("unitPref", value);
-  revalidatePath("/", "layout");
+  refreshAll();
 }
 
 export async function setStoreLocal(formData: FormData) {
@@ -15,5 +22,69 @@ export async function setStoreLocal(formData: FormData) {
   const local = formData.get("local") === "true";
   if (!Number.isInteger(id)) return;
   await db.store.update({ where: { id }, data: { local } });
-  revalidatePath("/", "layout");
+  refreshAll();
+}
+
+export async function setVerdictSettings(formData: FormData) {
+  const months = Number(formData.get("windowMonths"));
+  const band = Number(formData.get("sameBand"));
+  if (Number.isInteger(months) && months >= 1 && months <= 24) await setSetting("windowMonths", String(months));
+  if (band >= 0.01 && band <= 0.25) await setSetting("sameBand", String(band));
+  refreshAll();
+}
+
+export async function setPostalCodeAction(postal: string): Promise<ActionResult> {
+  return attempt(async () => {
+    const code = normalizePostalCode(String(postal ?? ""));
+    if (!code) throw new UserError("That isn't a Canadian postal code (e.g. L7L 7J5)");
+    await setSetting("postalCode", code);
+    refreshAll();
+    return undefined;
+  });
+}
+
+export async function setFlyerStoresAction(stores: string[] | null): Promise<ActionResult> {
+  return attempt(async () => {
+    const clean = stores === null ? null : stores.filter((s) => typeof s === "string").map((s) => s.slice(0, 120));
+    await setSetting("flyerStores", clean === null ? null : JSON.stringify(clean));
+    refreshAll();
+    return undefined;
+  });
+}
+
+export async function refreshFlyersAction(force: boolean): Promise<ActionResult<{ items: number; failed: number }>> {
+  return attempt(async () => {
+    const r = await refreshFlyers({ force: force === true });
+    refreshAll();
+    return { items: r.items, failed: r.failed };
+  });
+}
+
+function storeId(v: unknown): number {
+  if (typeof v !== "number" || !Number.isInteger(v) || v <= 0) throw new UserError("Bad store");
+  return v;
+}
+
+export async function renameStoreAction(id: number, name: string): Promise<ActionResult> {
+  return attempt(async () => {
+    await renameStore(storeId(id), String(name ?? "").slice(0, 120));
+    refreshAll();
+    return undefined;
+  });
+}
+
+export async function mergeStoresAction(fromId: number, intoId: number): Promise<ActionResult> {
+  return attempt(async () => {
+    await mergeStores(storeId(fromId), storeId(intoId));
+    refreshAll();
+    return undefined;
+  });
+}
+
+export async function deleteStoreAction(id: number): Promise<ActionResult> {
+  return attempt(async () => {
+    await deleteStore(storeId(id));
+    refreshAll();
+    return undefined;
+  });
 }
