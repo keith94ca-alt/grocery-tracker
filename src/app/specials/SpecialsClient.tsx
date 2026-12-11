@@ -31,6 +31,37 @@ export function AddButton({ name, onList }: { name: string; onList: boolean }) {
   );
 }
 
+export function SearchBox({ initial }: { initial: string }) {
+  const router = useRouter();
+  const [q, setQ] = useState(initial);
+  const [pending, start] = useTransition();
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const t = q.trim();
+        start(() => router.push(t ? `/specials?q=${encodeURIComponent(t)}` : "/specials"));
+      }}
+      className="sticky top-0 z-30 -mx-4 mb-4 flex gap-2 bg-paper px-4 pt-1 pb-2"
+    >
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search this week's flyers…"
+        aria-label="Search this week's flyers"
+        enterKeyHint="search"
+        autoComplete="off"
+        className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink"
+      />
+      <button type="submit" disabled={pending} className="h-12 min-w-20 rounded-xl bg-ink px-4 text-sm font-semibold text-white active:opacity-80 disabled:opacity-60">
+        {pending ? "…" : "Search"}
+      </button>
+    </form>
+  );
+}
+
 export function RefreshButton() {
   const router = useRouter();
   const [pending, start] = useTransition();

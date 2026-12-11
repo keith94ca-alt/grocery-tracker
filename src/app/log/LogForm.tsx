@@ -84,7 +84,7 @@ export default function LogForm({
   const pack = form.mode === "each" && parseAmount(packAmount) ? { quantity: parseAmount(packAmount)!, unit: packUnit } : storePack ?? null;
   const preview = built.ok ? normalize(built.input) : null;
   const verdict = preview && product ? judge(preview, product.baseline, verdictSettings, pack) : null;
-  // Local stores first (most recent first), then away ones.
+  // Local stores first (most recent first), then out-of-town ones.
   const recentStores = [...stores.filter((s) => s.local), ...stores.filter((s) => !s.local)].slice(0, 6);
 
   function submit(e: React.FormEvent) {
@@ -180,7 +180,7 @@ export default function LogForm({
             <option key={s.name} value={s.name} />
           ))}
         </datalist>
-        {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Away store: kept as a record, never your usual price.</span>}
+        {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
       </div>
 
       <div>

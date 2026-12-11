@@ -3,11 +3,10 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/core/action-result";
 import { attempt } from "@/server/action";
-import { db } from "@/server/db";
 import { UserError } from "@/server/errors";
 import { refreshFlyers } from "@/server/flyers";
 import { normalizePostalCode, setSetting } from "@/server/settings";
-import { deleteStore, mergeStores, renameStore } from "@/server/stores";
+import { deleteStore, mergeStores, renameStore, setStoreLocal } from "@/server/stores";
 
 const refreshAll = () => revalidatePath("/", "layout");
 
@@ -17,12 +16,12 @@ export async function setUnitPreference(formData: FormData) {
   refreshAll();
 }
 
-export async function setStoreLocal(formData: FormData) {
-  const id = Number(formData.get("storeId"));
-  const local = formData.get("local") === "true";
-  if (!Number.isInteger(id)) return;
-  await db.store.update({ where: { id }, data: { local } });
-  refreshAll();
+export async function setStoreLocalAction(id: number, local: boolean): Promise<ActionResult> {
+  return attempt(async () => {
+    await setStoreLocal(storeId(id), local === true);
+    refreshAll();
+    return undefined;
+  });
 }
 
 export async function setVerdictSettings(formData: FormData) {

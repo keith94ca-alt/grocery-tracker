@@ -27,10 +27,12 @@ const DESCRIPTORS = new Set([
  * Meaningful keywords of a product name: sizes and noise words removed,
  * descriptors kept ("Whole Milk" must not match "Skim Milk").
  */
+const SIZE_RE = /\d+(?:\.\d+)?\s*(?:kg|g|lb|lbs|l|ml|oz|pk|pack|ct|count)s?\b/gi;
+
 export function keywords(text: string): string[] {
   const words = text
     .toLowerCase()
-    .replace(/\d+(?:\.\d+)?\s*(?:kg|g|lb|lbs|l|ml|oz|pk|pack|ct|count)s?\b/gi, "")
+    .replace(SIZE_RE, "")
     // split on spaces/punctuation, but keep hyphens (Coca-Cola) and % (3.2%)
     .split(/[\s,/()&]+/)
     .filter((w) => w.length > 1 && !/^\d+$/.test(w) && !NOISE_WORDS.has(w));
@@ -46,6 +48,44 @@ export function wordMatches(a: string, b: string): boolean {
 
 function containsAll(needles: string[], hay: string[]): boolean {
   return needles.every((n) => hay.some((h) => wordMatches(n, h)));
+}
+
+const JOINERS = new Set(["or", "and", "&"]);
+
+/** The flyer name's words in order, sizes and symbols (® ™ .) removed, "or"/"and" kept. */
+function orderedTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(SIZE_RE, " ")
+    .split(/[\s,/()]+/)
+    .map((t) => t.replace(/[^a-z0-9%&'-]/g, ""))
+    .filter(Boolean);
+}
+
+/**
+ * The product's name appears as a phrase in the flyer name: its words in
+ * order and next to each other, or separated only by an alternative
+ * ("Chicken Breasts or Thighs" is a Chicken Thighs offer). Long marketing
+ * names ("Maple Leaf Prime Raised Without Antibiotics ... Chicken Breast
+ * Value Pack") are still the product; scattered words in a bundle listing
+ * ("Salted Caramels ... Butter Cookies") are not.
+ */
+export function phraseMatches(flyerName: string, productName: string): boolean {
+  const want = cachedKeywords(productName);
+  if (want.length < 2) return false;
+  const toks = orderedTokens(flyerName);
+  const from = (k: number, pos: number): boolean => {
+    if (k === want.length) return true;
+    for (let m = pos + 1; m < toks.length && m <= pos + 4; m++) {
+      if (!wordMatches(want[k]!, toks[m]!)) continue;
+      const gap = toks.slice(pos + 1, m);
+      if (gap.length === 0 || JOINERS.has(gap[gap.length - 1]!)) {
+        if (from(k + 1, m)) return true;
+      }
+    }
+    return false;
+  };
+  return toks.some((t, i) => wordMatches(want[0]!, t) && from(1, i));
 }
 
 // Every product is matched against every flyer item on each list refresh, so
@@ -75,17 +115,21 @@ export function matchesProduct(flyerName: string, productName: string): boolean 
   // Broad one-word products ("Bread", "Butter") match anything containing them.
   if (product.length <= 1) return true;
 
+  // The product's name as a phrase in a long flyer name overrides the
+  // similarity checks below, which otherwise reject long marketing names.
+  const asPhrase = () => productInFlyer && phraseMatches(flyerName, productName);
+
   // 2. Jaccard similarity.
   const intersect = product.filter((p) => flyer.some((f) => wordMatches(p, f))).length;
   const union = product.length + flyer.length - intersect;
   const threshold = product.length <= 2 ? 0.25 : 0.35;
-  if (union === 0 || intersect / union < threshold) return false;
+  if (union === 0 || intersect / union < threshold) return asPhrase();
 
   // 3. For specific products (3+ keywords), too many extra flyer words means a
   //    different product, unless the extras are just descriptors.
   if (product.length >= 3 && productInFlyer && !flyerInProduct && intersect / flyer.length < 0.4) {
     const extras = flyer.filter((f) => !product.some((p) => wordMatches(p, f)));
-    if (!extras.every((e) => DESCRIPTORS.has(e))) return false;
+    if (!extras.every((e) => DESCRIPTORS.has(e))) return asPhrase();
   }
   return true;
 }

@@ -29,6 +29,16 @@ function minusDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Is a flyer item running at `now`? Missing or unreadable dates don't rule it out. */
+export function isRunning(validFrom: string | null | undefined, validTo: string | null | undefined, now: Date = new Date()): boolean {
+  const t = now.getTime();
+  const from = validFrom ? Date.parse(validFrom) : NaN;
+  const to = validTo ? Date.parse(validTo) : NaN;
+  if (!Number.isNaN(to) && to < t) return false;
+  if (!Number.isNaN(from) && from > t) return false;
+  return true;
+}
+
 /** The Thursday that starts the flyer week `now` falls in. */
 export function flyerWeekStart(now: Date = new Date()): string {
   const { date, hour, weekday } = torontoParts(now);

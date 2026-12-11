@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { flyerWeekStart } from "./flyer-week";
+import { flyerWeekStart, isRunning } from "./flyer-week";
+
+describe("isRunning", () => {
+  const now = new Date("2026-12-11T15:00:00Z");
+  it("checks both ends", () => {
+    expect(isRunning("2026-12-10T05:00:00+00:00", "2026-12-17T04:59:59+00:00", now)).toBe(true);
+    expect(isRunning("2026-12-03T05:00:00+00:00", "2026-12-10T04:59:59+00:00", now)).toBe(false);
+    expect(isRunning("2026-12-12T05:00:00+00:00", null, now)).toBe(false);
+  });
+  it("treats missing or garbled dates as running", () => {
+    expect(isRunning(null, undefined, now)).toBe(true);
+    expect(isRunning("soon", "later", now)).toBe(true);
+  });
+});
 
 describe("flyerWeekStart (Toronto time)", () => {
   it("Thursday before 6 AM still belongs to last week", () => {

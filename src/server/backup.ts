@@ -80,7 +80,7 @@ export async function pricesCsv(): Promise<string> {
     p.product.name,
     p.product.category,
     p.store.name,
-    p.store.local ? "local" : "away",
+    p.store.local ? "local" : "out of town",
     p.isSale ? "sale" : "regular",
     money(p.priceCents),
     Number(p.quantity.toFixed(3)),
@@ -92,7 +92,7 @@ export async function pricesCsv(): Promise<string> {
     p.note ?? "",
   ]);
   return toCsv(
-    ["Date", "Item", "Category", "Store", "Local/away", "Regular/sale", "Paid ($)", "Quantity", "Unit", "$/kg", "$/lb", "$/L", "$ each", "Note"],
+    ["Date", "Item", "Category", "Store", "Local/out of town", "Regular/sale", "Paid ($)", "Quantity", "Unit", "$/kg", "$/lb", "$/L", "$ each", "Note"],
     rows,
   );
 }

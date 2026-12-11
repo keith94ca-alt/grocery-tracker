@@ -112,7 +112,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </Card>
         )}
         <p className="mt-2 text-[12px] leading-snug text-muted">
-          Tap a price to fix or delete it. Prices from away stores are kept as a record and compared too, but never
+          Tap a price to fix or delete it. Prices from out-of-town stores are kept as a record and compared too, but never
           become your usual.
         </p>
       </Section>

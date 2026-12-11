@@ -51,6 +51,21 @@ export interface ProductPricing {
   best: SpecialView | null;
 }
 
+/** A size the household entered for a flyer item, if it's a usable weight or volume. */
+export function sizeOverride(row: { quantity: number; unit: string } | undefined | null): PackSize | null {
+  return row && isUnitCode(row.unit) && kindOf(row.unit) !== "count" && row.quantity > 0 ? { quantity: row.quantity, unit: row.unit } : null;
+}
+
+/** A flyer item's price per kg / L / each, using the household's size for per-item specials. */
+export function flyerPrice(
+  item: { priceCents: number; quantity: number; unit: string; kind: string; centsPerCanonical: number },
+  override: PackSize | null,
+): NormalizedPrice {
+  return override && item.unit === "each"
+    ? normalize({ priceCents: item.priceCents, quantity: item.quantity * override.quantity, unit: override.unit })
+    : { kind: item.kind as Kind, centsPerCanonical: item.centsPerCanonical };
+}
+
 type PriceRecord = Awaited<ReturnType<typeof db.pricePaid.findMany<{ include: { store: true } }>>>[number];
 
 export function toPaidRow(p: PriceRecord): PaidRow {
@@ -127,14 +142,8 @@ export async function priceProducts(
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
 
-      const override = sizeOf.get(`${item.flyerKey}|${item.storeName}`);
-      const overrideSize = override && isUnitCode(override.unit) && kindOf(override.unit) !== "count"
-        ? { quantity: override.quantity, unit: override.unit }
-        : null;
-      const price =
-        overrideSize && item.unit === "each"
-          ? normalize({ priceCents: item.priceCents, quantity: item.quantity * overrideSize.quantity, unit: overrideSize.unit })
-          : { kind: item.kind as Kind, centsPerCanonical: item.centsPerCanonical };
+      const overrideSize = sizeOverride(sizeOf.get(`${item.flyerKey}|${item.storeName}`));
+      const price = flyerPrice(item, overrideSize);
       specials.push({
         flyerItemId: item.id,
         flyerKey: item.flyerKey,

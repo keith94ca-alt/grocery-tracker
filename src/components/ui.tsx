@@ -98,8 +98,8 @@ export function UnitPrice({ price, pref, size = "md" }: { price: NormalizedPrice
 
 export function AwayTag() {
   return (
-    <span title="Not a local store: kept as a record, never used as your usual price" className="ml-1.5 rounded bg-chip px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted">
-      away
+    <span title="Out-of-town store: kept as a record, never used as your usual price" className="ml-1.5 whitespace-nowrap rounded bg-chip px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted">
+      out of town
     </span>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { INPUT } from "@/components/ui";
 
@@ -24,7 +25,14 @@ export default function ItemsFilter({ children }: { children: React.ReactNode })
   }, [q]);
   return (
     <>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item…" aria-label="Find an item" className={`${INPUT} mb-4`} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item…" aria-label="Find an item" className={`${INPUT} mb-2`} />
+      {q.trim() ? (
+        <Link href={`/specials?q=${encodeURIComponent(q.trim())}`} className="mb-4 block text-[13px] font-semibold text-ink underline underline-offset-2">
+          Search this week&apos;s flyers for &ldquo;{q.trim()}&rdquo; →
+        </Link>
+      ) : (
+        <div className="mb-4" />
+      )}
       <div ref={ref}>{children}</div>
     </>
   );

@@ -11,7 +11,8 @@ import {
   setMatchAction,
   updateProductAction,
 } from "@/app/actions";
-import { BTN, BTN_SECONDARY, BTN_SMALL, Card, DealPhoto, INPUT, LABEL, Note, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { PhotoButton } from "@/components/PhotoViewer";
+import { BTN, BTN_SECONDARY, BTN_SMALL, Card, INPUT, LABEL, Note, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import { formatDate } from "@/core/dates";
 import type { UnitPreference } from "@/core/prices";
@@ -61,7 +62,11 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
   return (
     <div className={`border-line px-4 py-3 [&:not(:first-child)]:border-t ${pending ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-3">
-        <DealPhoto src={s.imageUrl} className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line" />
+        <PhotoButton
+          src={s.imageUrl}
+          info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, validTo: s.validTo }}
+          className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
+        />
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 font-semibold">
             <StoreIcon name={s.storeName} logo={s.storeLogo} size="sm" />

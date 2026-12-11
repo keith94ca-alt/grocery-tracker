@@ -1,10 +1,10 @@
-import { Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
+import { AwayTag, Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
 import { formatDate } from "@/core/dates";
 import { findLogo } from "@/core/store-icons";
 import { flyerStatus, getStoreLogos } from "@/server/flyers";
 import { getCounts, getStores } from "@/server/queries";
 import { getSettings } from "@/server/settings";
-import { setStoreLocal, setUnitPreference, setVerdictSettings } from "./actions";
+import { setUnitPreference, setVerdictSettings } from "./actions";
 import { FlyerStores, PostalCodeForm, RestorePanel, StoreEditor } from "./SettingsClient";
 import ImportPanel from "./ImportPanel";
 import { RefreshButton } from "../specials/SpecialsClient";
@@ -94,27 +94,21 @@ export default async function SettingsPage() {
 
       <Section title="Stores">
         <p className="mb-2 text-[12px] leading-snug text-muted">
-          Switch a store to <b>away</b> if it isn&apos;t somewhere you normally shop (e.g. while visiting Kitchener).
-          Its prices stay as a record and are compared with your usual prices, but never become your usual price.
+          Mark a store <b>out of town</b> (Edit) if you only shopped there on a trip, like Kitchener. Its prices stay
+          as a record and still get a good/bad tag, but they never become your usual price and the app never sends
+          you there in &ldquo;Where to buy this week&rdquo;.
         </p>
         <Card>
           {stores.map((s) => (
             <Row key={s.id} className="flex-wrap">
               <StoreIcon name={s.name} logo={findLogo(logos, s.name)} size="md" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{s.name}</p>
+                <p className="truncate font-semibold">
+                  {s.name}
+                  {!s.local && <AwayTag />}
+                </p>
                 <p className="text-[12px] text-muted">{s.prices === 0 ? "no prices yet" : `${s.prices} price${s.prices === 1 ? "" : "s"}`}</p>
               </div>
-              <form action={setStoreLocal}>
-                <input type="hidden" name="storeId" value={s.id} />
-                <input type="hidden" name="local" value={String(!s.local)} />
-                <button
-                  aria-label={`${s.name}: ${s.local ? "local" : "away"}. Tap to switch.`}
-                  className={`h-8 min-w-16 rounded-full px-3 text-[12px] font-semibold ${s.local ? "bg-ink text-white" : "bg-chip text-muted"}`}
-                >
-                  {s.local ? "Local" : "Away"}
-                </button>
-              </form>
               <StoreEditor store={s} others={stores.filter((o) => o.id !== s.id).map((o) => ({ id: o.id, name: o.name }))} />
             </Row>
           ))}

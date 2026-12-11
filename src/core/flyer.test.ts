@@ -75,6 +75,12 @@ describe("parseFlyerPrice", () => {
     expect(parseFlyerPrice(item({ name: "Ground Beef", current_price: 6.99, post_price_text: "/pkg" }))?.source).toBe("item");
   });
 
+  it("keeps the flyer's regular price when it's higher than the sale price", () => {
+    expect(toFlyerItem(item({ current_price: 3.47, original_price: 4.87 }))?.regularCents).toBe(487);
+    expect(toFlyerItem(item({ current_price: 3.47, original_price: null }))?.regularCents).toBeNull();
+    expect(toFlyerItem(item({ current_price: 3.47, original_price: 3.47 }))?.regularCents).toBeNull();
+  });
+
   it("skips items with no real price", () => {
     expect(parseFlyerPrice(item({ current_price: null }))).toBeNull();
     expect(parseFlyerPrice(item({ current_price: 0 }))).toBeNull();

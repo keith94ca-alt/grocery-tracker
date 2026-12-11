@@ -1,6 +1,6 @@
 import "server-only";
-import { toFlyerItem } from "@/core/flyer";
-import { flyerWeekStart } from "@/core/flyer-week";
+import { type FlyerItem, toFlyerItem } from "@/core/flyer";
+import { flyerWeekStart, isRunning } from "@/core/flyer-week";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { flyerKey } from "@/core/match";
 import { logoKey } from "@/core/store-icons";
@@ -84,31 +84,7 @@ async function runQueries(queries: string[], { force = false }: { force?: boolea
     try {
       const raw = await searchFlipp(query, week.postalCode);
       const parsed = raw.map(toFlyerItem).filter((i) => i !== null);
-      for (const f of parsed) {
-        const data = {
-          name: f.name,
-          flyerKey: flyerKey(f.name),
-          storeName: f.storeName,
-          priceText: f.priceText,
-          priceCents: f.parsed.input.priceCents,
-          quantity: f.parsed.input.quantity,
-          unit: f.parsed.input.unit,
-          kind: f.normalized.kind,
-          centsPerCanonical: f.normalized.centsPerCanonical,
-          sizeKnown: f.parsed.sizeKnown,
-          saleStory: f.saleStory,
-          validFrom: f.validFrom,
-          validTo: f.validTo,
-          imageUrl: f.imageUrl,
-          pageUrl: f.pageUrl,
-          merchantLogo: f.merchantLogo,
-        };
-        await db.flyerItem.upsert({
-          where: { weekId_flippId: { weekId: week.id, flippId: String(f.flippId) } },
-          update: data,
-          create: { weekId: week.id, flippId: String(f.flippId), ...data },
-        });
-      }
+      await saveFlyerItems(week.id, parsed);
       items += parsed.length;
       await db.flyerQuery.upsert({
         where: { weekId_query: { weekId: week.id, query } },
@@ -127,6 +103,35 @@ async function runQueries(queries: string[], { force = false }: { force?: boolea
   });
   if (todo.length > 0) invalidateStoreLogos();
   return { weekStart: week.weekStart, searched: todo.length, failed, items };
+}
+
+/** Store flyer items for a week (upsert by Flipp id), so they can be matched and kept as history. */
+export async function saveFlyerItems(weekId: number, parsed: FlyerItem[]) {
+  for (const f of parsed) {
+    const data = {
+      name: f.name,
+      flyerKey: flyerKey(f.name),
+      storeName: f.storeName,
+      priceText: f.priceText,
+      priceCents: f.parsed.input.priceCents,
+      quantity: f.parsed.input.quantity,
+      unit: f.parsed.input.unit,
+      kind: f.normalized.kind,
+      centsPerCanonical: f.normalized.centsPerCanonical,
+      sizeKnown: f.parsed.sizeKnown,
+      saleStory: f.saleStory,
+      validFrom: f.validFrom,
+      validTo: f.validTo,
+      imageUrl: f.imageUrl,
+      pageUrl: f.pageUrl,
+      merchantLogo: f.merchantLogo,
+    };
+    await db.flyerItem.upsert({
+      where: { weekId_flippId: { weekId, flippId: String(f.flippId) } },
+      update: data,
+      create: { weekId, flippId: String(f.flippId), ...data },
+    });
+  }
 }
 
 let logoCache: { at: number; logos: Record<string, string> } | null = null;
@@ -158,21 +163,11 @@ export async function refreshFlyers(opts: { force?: boolean } = {}) {
 export async function activeFlyerItems() {
   const settings = await getSettings();
   const week = await currentWeek(settings.postalCode);
-  const nowIso = new Date().toISOString();
   const all = await db.flyerItem.findMany({ where: { weekId: week.id } });
   const merchants = [...new Set(all.map((i) => i.storeName))].sort();
   const included = includedFlyerStores(merchants, settings.flyerStores);
-  const valid = (s: string | null, cmp: (iso: string) => boolean) => {
-    if (!s) return true;
-    const t = new Date(s);
-    return Number.isNaN(t.getTime()) || cmp(t.toISOString());
-  };
-  const items = all.filter(
-    (i) =>
-      included.has(i.storeName) &&
-      valid(i.validTo, (iso) => iso >= nowIso) &&
-      valid(i.validFrom, (iso) => iso <= nowIso),
-  );
+  const now = new Date();
+  const items = all.filter((i) => included.has(i.storeName) && isRunning(i.validFrom, i.validTo, now));
   return { week, items, merchants, included };
 }
 

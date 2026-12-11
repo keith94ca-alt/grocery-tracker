@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BTN_SMALL, INPUT, Note, StoreIcon } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
-import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction } from "./actions";
+import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction, setStoreLocalAction } from "./actions";
 
 function useAction() {
   const router = useRouter();
@@ -98,7 +98,13 @@ export function FlyerStores({
   );
 }
 
-export function StoreEditor({ store, others }: { store: { id: number; name: string; prices: number }; others: { id: number; name: string }[] }) {
+export function StoreEditor({
+  store,
+  others,
+}: {
+  store: { id: number; name: string; prices: number; local: boolean };
+  others: { id: number; name: string }[];
+}) {
   const { pending, error, run } = useAction();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(store.name);
@@ -124,6 +130,19 @@ export function StoreEditor({ store, others }: { store: { id: number; name: stri
           Rename
         </button>
       </form>
+      <label className="flex items-start gap-3 rounded-xl bg-chip px-3 py-2.5 text-[13px]">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-[#1a1916]"
+          checked={!store.local}
+          disabled={pending}
+          onChange={(e) => run(() => setStoreLocalAction(store.id, !e.target.checked))}
+        />
+        <span>
+          <b>Out of town</b>
+          <span className="block text-muted">Only shopped here on a trip: keep its prices as a record, never use them as our usual price.</span>
+        </span>
+      </label>
       {others.length > 0 && (
         <div className="flex gap-2">
           <select className={`${INPUT} h-9`} value={into} onChange={(e) => setInto(e.target.value)} aria-label="Merge into">

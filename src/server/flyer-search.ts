@@ -1,0 +1,119 @@
+import "server-only";
+import { type FlyerItem, toFlyerItem } from "@/core/flyer";
+import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
+import { includedFlyerStores } from "@/core/flyer-stores";
+import { isRunning } from "@/core/flyer-week";
+import { flyerKey, matchesProduct } from "@/core/match";
+import type { NormalizedPrice } from "@/core/prices";
+import { type Baseline, type Judgement, judge } from "@/core/verdict";
+import { db } from "./db";
+import { searchFlipp } from "./flipp";
+import { currentWeek, normalizeQuery, saveFlyerItems } from "./flyers";
+import { flyerPrice, priceProducts, sizeOverride } from "./pricing";
+import type { AppSettings } from "./settings";
+
+const TTL_MS = 30 * 60 * 1000;
+const MAX_CACHED = 100;
+const cache = new Map<string, { at: number; items: FlyerItem[] }>();
+
+export interface FlyerSearchResult {
+  key: string;
+  name: string;
+  storeName: string;
+  storeLogo: string | null;
+  priceText: string;
+  price: NormalizedPrice;
+  sizeKnown: boolean;
+  saleStory: string | null;
+  regularCents: number | null;
+  validTo: string | null;
+  imageUrl: string | null;
+  /** the item we buy that this is, if any */
+  product: { id: number; name: string; onList: boolean } | null;
+  judgement: Judgement | null;
+}
+
+export interface FlyerSearch {
+  query: string;
+  results: FlyerSearchResult[];
+  /** our own items matching the search, with what we usually pay */
+  items: { id: number; name: string; baseline: Baseline | null }[];
+  error: string | null;
+}
+
+async function fetchFlyers(query: string, weekId: number, postalCode: string): Promise<FlyerItem[]> {
+  const key = `${weekId}|${postalCode}|${query}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.items;
+  const items = (await searchFlipp(query, postalCode)).map(toFlyerItem).filter((i) => i !== null);
+  // Keep them as flyer history and let our items match them too.
+  await saveFlyerItems(weekId, items).catch((e) => console.warn("[flyers] saving search results:", String(e)));
+  cache.set(key, { at: Date.now(), items });
+  if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value!);
+  return items;
+}
+
+/** Search this week's flyers for anything, judged against what we pay when it's something we buy. */
+export async function searchFlyers(rawQuery: string, settings: AppSettings): Promise<FlyerSearch> {
+  const query = normalizeQuery(rawQuery).slice(0, 80);
+  const empty: FlyerSearch = { query, results: [], items: [], error: null };
+  if (query.length < 2) return empty;
+
+  const week = await currentWeek(settings.postalCode);
+  const [pricing, rules, sizes, list] = await Promise.all([
+    priceProducts(null, settings, { withFlyers: false }),
+    db.matchRule.findMany(),
+    db.flyerSize.findMany(),
+    db.listItem.findMany({ where: { checked: false }, select: { productId: true } }),
+  ]);
+  const products = [...pricing.values()].map((p) => ({ id: p.productId, name: p.name, pricing: p }));
+  const items = products
+    .filter((p) => matchesProduct(query, p.name) || p.name.toLowerCase().includes(query))
+    .slice(0, 4)
+    .map((p) => ({ id: p.id, name: p.name, baseline: p.pricing.baseline }));
+
+  let found: FlyerItem[];
+  try {
+    found = await fetchFlyers(query, week.id, week.postalCode);
+  } catch (e) {
+    console.warn("[flyers] search failed:", String(e));
+    return { ...empty, items, error: "Couldn't reach Flipp. Check your connection and try again." };
+  }
+
+  const included = includedFlyerStores([...new Set(found.map((i) => i.storeName))], settings.flyerStores);
+  const ruleMap = new Map(rules.map((r) => [`${r.productId}|${r.flyerKey}`, r.status]));
+  const sizeMap = new Map(sizes.map((s) => [`${s.flyerKey}|${s.storeName}`, s]));
+  const onList = new Set(list.map((l) => l.productId));
+  const now = new Date();
+  const seen = new Set<string>();
+  const results: FlyerSearchResult[] = [];
+  for (const it of found) {
+    if (!included.has(it.storeName) || !isRunning(it.validFrom, it.validTo, now)) continue;
+    const key = flyerKey(it.name);
+    const dedupe = `${it.storeName}|${key}|${it.parsed.input.priceCents}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    const override = sizeOverride(sizeMap.get(`${key}|${it.storeName}`));
+    const price = flyerPrice(
+      { ...it.parsed.input, kind: it.normalized.kind, centsPerCanonical: it.normalized.centsPerCanonical },
+      override,
+    );
+    const match = bestProductFor(it.name, key, products, (pid, k) => ruleMap.get(`${pid}|${k}`), query);
+    results.push({
+      key: String(it.flippId),
+      name: it.name,
+      storeName: it.storeName,
+      storeLogo: it.merchantLogo,
+      priceText: it.priceText,
+      price,
+      sizeKnown: it.parsed.sizeKnown || override !== null,
+      saleStory: it.saleStory,
+      regularCents: it.regularCents,
+      validTo: it.validTo,
+      imageUrl: it.imageUrl,
+      product: match ? { id: match.id, name: match.name, onList: onList.has(match.id) } : null,
+      judgement: match ? judge(price, match.pricing.baseline, settings.verdict, match.pricing.packSize) : null,
+    });
+  }
+  return { query, results: sortByUnitPrice(results), items, error: null };
+}
