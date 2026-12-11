@@ -19,7 +19,7 @@ export interface PriceArgs {
   packSize?: PackSize | null;
   /** For weighed prices: remember this amount as the usual pack size here. */
   rememberSize?: boolean;
-  /** Tick this list row off when saving. */
+  /** The list row this was bought for: it comes off the list once its price is logged. */
   listItemId?: number | null;
 }
 
@@ -86,9 +86,7 @@ export async function logPrice(args: PriceArgs) {
       },
     });
     await rememberPack(tx, product.id, store.id, args);
-    if (args.listItemId) {
-      await tx.listItem.updateMany({ where: { id: args.listItemId }, data: { checked: true, checkedAt: new Date() } });
-    }
+    if (args.listItemId) await tx.listItem.deleteMany({ where: { id: args.listItemId } });
     return { price, productId: product.id };
   });
 }

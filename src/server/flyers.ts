@@ -125,6 +125,7 @@ export async function saveFlyerItems(weekId: number, parsed: FlyerItem[]) {
       imageUrl: f.imageUrl,
       pageUrl: f.pageUrl,
       merchantLogo: f.merchantLogo,
+      regularCents: f.regularCents,
     };
     await db.flyerItem.upsert({
       where: { weekId_flippId: { weekId, flippId: String(f.flippId) } },

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, PageHeader, Row, SaleTag, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, HistoryTag, PageHeader, Row, SaleTag, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { CATEGORIES } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { describeInput } from "@/core/prices";
@@ -10,6 +10,7 @@ import { getStoreLogos } from "@/server/flyers";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
+import PriceCheck from "./PriceCheck";
 
 const KIND_LABEL = { mass: "by weight", volume: "by volume", count: "per item" } as const;
 
@@ -63,7 +64,24 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
         </Card>
       </Section>
 
+      <Section title="Check a price">
+        <PriceCheck
+          productId={product.productId}
+          kind={product.kind}
+          baseline={baseline}
+          packSize={product.packSize}
+          unitPref={pref}
+          verdictSettings={settings.verdict}
+        />
+      </Section>
+
       <Section title={`On special this week · ${product.specials.length}`}>
+        {product.historyNote && (
+          <p className="mb-2 text-[12px]">
+            <HistoryTag note={product.historyNote} pref={pref} />
+            {product.historyNote.kind === "lowest" && <span className="ml-1.5 text-muted">for the best special below</span>}
+          </p>
+        )}
         {product.specials.length === 0 ? (
           <Empty>Not in this week&apos;s flyers.</Empty>
         ) : (
@@ -74,6 +92,32 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </Card>
         )}
         {product.rejected.length > 0 && <HiddenMatches productId={product.productId} keys={product.rejected} />}
+      </Section>
+
+      <Section title="Earlier flyers">
+        {product.flyerHistory.length === 0 ? (
+          <Empty>
+            The app keeps every week&apos;s flyer prices for this item. After a few Thursdays you&apos;ll see them here,
+            and specials get a &ldquo;lowest in N weeks&rdquo; tag.
+          </Empty>
+        ) : (
+          <Card>
+            {product.flyerHistory.map((w) => (
+              <Row key={w.weekStart}>
+                <StoreIcon name={w.storeName} logo={w.storeLogo} size="md" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">
+                    {w.storeName} <span className="font-normal text-muted">· {w.priceText}</span>
+                  </p>
+                  <p className="truncate text-[12px] text-muted">Week of {formatDate(w.weekStart)} · {w.name}</p>
+                </div>
+                <p className="shrink-0 text-[13px]">
+                  <UnitPrice price={w.price} pref={pref} />
+                </p>
+              </Row>
+            ))}
+          </Card>
+        )}
       </Section>
 
       <Section title={`Paid · ${product.history.length}`}>

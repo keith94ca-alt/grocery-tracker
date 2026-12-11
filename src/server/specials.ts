@@ -1,8 +1,10 @@
 import "server-only";
 import { db } from "./db";
 import { flyerStatus, maybeRefreshFlyers } from "./flyers";
+import { getFlyerHistory, noteFor } from "./flyer-history";
 import { type SpecialView, priceProducts } from "./pricing";
 import type { AppSettings } from "./settings";
+import type { HistoryNote } from "@/core/flyer-history";
 import type { Baseline } from "@/core/verdict";
 
 export interface SpecialsRow {
@@ -12,6 +14,8 @@ export interface SpecialsRow {
   others: number;
   onList: boolean;
   baseline: Baseline | null;
+  /** this week's best vs earlier weeks' flyers */
+  history: HistoryNote;
 }
 
 const VERDICT_ORDER = { good: 0, same: 1, skip: 2, unknown: 3, new: 4 } as const;
@@ -19,16 +23,25 @@ const VERDICT_ORDER = { good: 0, same: 1, skip: 2, unknown: 3, new: 4 } as const
 /** This week's specials on things the household buys, best deals first. */
 export async function getSpecialsView(settings: AppSettings) {
   maybeRefreshFlyers();
-  const [pricing, list, status] = await Promise.all([
+  const [pricing, list, status, history] = await Promise.all([
     priceProducts(null, settings),
     db.listItem.findMany({ where: { checked: false }, select: { productId: true } }),
     flyerStatus(),
+    getFlyerHistory(null, settings),
   ]);
   const onList = new Set(list.map((l) => l.productId));
   const rows: SpecialsRow[] = [];
   for (const p of pricing.values()) {
     if (!p.best) continue;
-    rows.push({ productId: p.productId, name: p.name, best: p.best, others: p.specials.length - 1, onList: onList.has(p.productId), baseline: p.baseline });
+    rows.push({
+      productId: p.productId,
+      name: p.name,
+      best: p.best,
+      others: p.specials.length - 1,
+      onList: onList.has(p.productId),
+      baseline: p.baseline,
+      history: noteFor(history, p.productId, p.kind, p.packSize, p.best),
+    });
   }
   rows.sort(
     (a, b) =>

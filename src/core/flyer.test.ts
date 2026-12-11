@@ -79,6 +79,8 @@ describe("parseFlyerPrice", () => {
     expect(toFlyerItem(item({ current_price: 3.47, original_price: 4.87 }))?.regularCents).toBe(487);
     expect(toFlyerItem(item({ current_price: 3.47, original_price: null }))?.regularCents).toBeNull();
     expect(toFlyerItem(item({ current_price: 3.47, original_price: 3.47 }))?.regularCents).toBeNull();
+    // multi-buy: Flipp's regular price is for one (Btrust "2/$3, SAVE 57%")
+    expect(toFlyerItem(item({ current_price: 3, pre_price_text: "2/", original_price: 3.5 }))?.regularCents).toBe(700);
   });
 
   it("skips items with no real price", () => {

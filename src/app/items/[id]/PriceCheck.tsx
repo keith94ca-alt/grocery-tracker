@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Card, INPUT, UnitPrice, VerdictPill } from "@/components/ui";
+import { type EntryForm, buildPriceInput, parseAmount } from "@/core/price-entry";
+import { type PackSize, type UnitPreference, normalize } from "@/core/prices";
+import type { Kind, UnitCode } from "@/core/units";
+import { type Baseline, type VerdictSettings, judge } from "@/core/verdict";
+
+type Chip = "kg" | "lb" | "100g" | "L" | "100mL" | "each" | "multi" | "total";
+
+const LABEL: Record<Chip, string> = {
+  kg: "/kg",
+  lb: "/lb",
+  "100g": "/100 g",
+  L: "/L",
+  "100mL": "/100 mL",
+  each: "each",
+  multi: "2 for…",
+  total: "total + weight",
+};
+const CHIPS: Record<Kind, Chip[]> = {
+  mass: ["lb", "kg", "100g", "each", "total"],
+  volume: ["each", "L", "100mL", "total"],
+  count: ["each", "multi"],
+};
+const SIZE_UNITS: UnitCode[] = ["g", "kg", "lb", "oz", "mL", "L"];
+
+function toForm(chip: Chip, price: string, amount: string, amountUnit: UnitCode, count: string): EntryForm {
+  switch (chip) {
+    case "each":
+      return { mode: "each", price };
+    case "multi":
+      return { mode: "multi", price, count };
+    case "total":
+      return { mode: "total", price, amount, amountUnit };
+    default:
+      return { mode: "per", price, perUnit: chip };
+  }
+}
+
+/**
+ * "Is the price on this shelf tag any good?" without saving anything: type it
+ * the way the tag shows it and see it in both units against what we usually pay.
+ */
+export default function PriceCheck({
+  productId,
+  kind,
+  baseline,
+  packSize,
+  unitPref,
+  verdictSettings,
+}: {
+  productId: number;
+  kind: Kind;
+  baseline: Baseline | null;
+  packSize: PackSize | null;
+  unitPref: UnitPreference;
+  verdictSettings: VerdictSettings;
+}) {
+  const [chip, setChip] = useState<Chip>(CHIPS[kind][0]!);
+  const [price, setPrice] = useState("");
+  const [amount, setAmount] = useState("");
+  const [amountUnit, setAmountUnit] = useState<UnitCode>(kind === "volume" ? "L" : "kg");
+  const [count, setCount] = useState("2");
+  const [size, setSize] = useState("");
+  const [sizeUnit, setSizeUnit] = useState<UnitCode>(kind === "volume" ? "mL" : "g");
+
+  const form = toForm(chip, price, amount, amountUnit, count);
+  const built = price.trim() ? buildPriceInput(form) : null;
+  const preview = built?.ok ? normalize(built.input) : null;
+  const pack = chip === "each" && parseAmount(size) ? { quantity: parseAmount(size)!, unit: sizeUnit } : packSize;
+  const j = preview ? judge(preview, baseline, verdictSettings, pack) : null;
+
+  const params = new URLSearchParams({ product: String(productId), mode: form.mode, price: price.trim().replace(/^\$/, "") });
+  if (form.perUnit) params.set("per", form.perUnit);
+  if (form.mode === "total" && amount) params.set("amount", amount.trim());
+  if (form.mode === "total") params.set("unit", amountUnit);
+  if (form.mode === "multi") params.set("count", count);
+
+  return (
+    <Card className="space-y-3 px-4 py-3">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="How the tag shows the price">
+        {CHIPS[kind].map((c) => (
+          <button
+            key={c}
+            type="button"
+            aria-pressed={c === chip}
+            onClick={() => setChip(c)}
+            className={`h-8 rounded-full px-3 text-[13px] font-semibold ${c === chip ? "bg-ink text-white" : "bg-chip text-ink"}`}
+          >
+            {LABEL[c]}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        {chip === "multi" && (
+          <input className={`${INPUT} w-16`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} aria-label="How many" />
+        )}
+        <input
+          className={`${INPUT} text-[18px] font-semibold`}
+          inputMode="decimal"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          placeholder={chip === "multi" ? "for $7.00" : "Price on the tag"}
+          aria-label="Price on the tag"
+        />
+      </div>
+      {chip === "total" && (
+        <div className="flex gap-2">
+          <input className={INPUT} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Weight on the label" aria-label="Weight on the label" />
+          <select className={`${INPUT} w-20`} value={amountUnit} onChange={(e) => setAmountUnit(e.target.value as UnitCode)} aria-label="Unit">
+            {SIZE_UNITS.map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      {chip === "each" && kind !== "count" && (
+        <div className="flex gap-2">
+          <input className={INPUT} inputMode="decimal" value={size} onChange={(e) => setSize(e.target.value)} placeholder="Size of one (optional)" aria-label="Size of one" />
+          <select className={`${INPUT} w-20`} value={sizeUnit} onChange={(e) => setSizeUnit(e.target.value as UnitCode)} aria-label="Size unit">
+            {SIZE_UNITS.map((u) => (
+              <option key={u}>{u}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {built && !built.ok && price.trim() && <p className="text-[12px] text-muted">{built.error}</p>}
+      {preview && (
+        <div className="flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5" aria-live="polite">
+          <div className="min-w-0 flex-1">
+            <p className="text-[16px]">
+              <UnitPrice price={preview} pref={unitPref} />
+            </p>
+            <p className="text-[12px] text-muted">
+              {j?.baseline ? (
+                <>
+                  vs usual <UnitPrice price={j.baseline} pref={unitPref} /> at {j.baseline.storeName}
+                  {j.verdict === "unknown" && " · add the size of one to compare"}
+                </>
+              ) : (
+                "No usual price yet to compare with"
+              )}
+            </p>
+          </div>
+          {j && j.baseline && <VerdictPill verdict={j.verdict} delta={j.delta} />}
+        </div>
+      )}
+      {preview && (
+        <Link href={`/log?${params.toString()}`} className="block text-center text-[13px] font-semibold text-muted underline underline-offset-2">
+          We bought it: log this price
+        </Link>
+      )}
+    </Card>
+  );
+}

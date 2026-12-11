@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "./db";
+import { getFlyerHistory, noteFor } from "./flyer-history";
 import { type ProductPricing, priceProducts } from "./pricing";
 import type { AppSettings } from "./settings";
 
@@ -12,11 +13,12 @@ export async function getProductSummaries(settings: AppSettings): Promise<Produc
 export async function getProductDetail(id: number, settings: AppSettings) {
   const pricing = (await priceProducts([id], settings)).get(id);
   if (!pricing) return null;
-  const [packSizes, onList, others, rejected] = await Promise.all([
+  const [packSizes, onList, others, rejected, history] = await Promise.all([
     db.packSize.findMany({ where: { productId: id }, include: { store: true }, orderBy: { updatedAt: "desc" } }),
     db.listItem.findFirst({ where: { productId: id, checked: false } }),
     db.product.findMany({ where: { id: { not: id } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.matchRule.findMany({ where: { productId: id, status: "rejected" }, orderBy: { createdAt: "desc" } }),
+    getFlyerHistory([id], settings),
   ]);
   return {
     ...pricing,
@@ -24,6 +26,8 @@ export async function getProductDetail(id: number, settings: AppSettings) {
     onList: onList !== null,
     otherProducts: others,
     rejected: rejected.map((r) => r.flyerKey),
+    flyerHistory: history.byProduct.get(id) ?? [],
+    historyNote: noteFor(history, id, pricing.kind, pricing.packSize, pricing.best),
   };
 }
 

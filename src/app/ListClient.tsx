@@ -1,50 +1,112 @@
 "use client";
 
 import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { AwayTag, Card, DealPhoto, Empty, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { AwayTag, BTN, Card, DealPhoto, Empty, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder, guessCategory } from "@/core/categories";
-import { findLogo } from "@/core/store-icons";
 import { formatDate } from "@/core/dates";
+import { type ListOp, applyOps, enqueue, findAdded, remapId } from "@/core/list-outbox";
+import { findLogo } from "@/core/store-icons";
 import { formatDelta } from "@/core/verdict";
 import type { ListRowView, ListView } from "@/server/list";
+import { outbox } from "./outbox-store";
 
 const POLL_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 10_000;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
-interface Toast {
-  text: string;
-  href?: string;
-  action?: string;
+function tempRow(id: number, name: string): ListRowView {
+  return { id, name, checked: false, productId: null, category: guessCategory(name), kind: null, baseline: null, latest: null, best: null, moreSpecials: 0 };
 }
 
+function send(op: ListOp): Promise<Response> {
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  switch (op.kind) {
+    case "add":
+      return fetch("/api/list", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ name: op.name }), signal });
+    case "check":
+      return fetch(`/api/list/${op.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ checked: op.checked }), signal });
+    case "remove":
+      return fetch(`/api/list/${op.id}`, { method: "DELETE", signal });
+    case "clearDone":
+      return fetch("/api/list", { method: "DELETE", signal });
+  }
+}
+
+let tempSeq = 0;
+
 export default function ListClient({ initial }: { initial: ListView }) {
-  const [view, setView] = useState(initial);
+  const [server, setServer] = useState(initial);
+  const ops = useSyncExternalStore(outbox.subscribe, outbox.get, outbox.getServer);
   const [text, setText] = useState("");
-  const [toast, setToast] = useState<Toast | null>(null);
-  const [offline, setOffline] = useState(false);
-  const pending = useRef(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const [unreachable, setUnreachable] = useState(false);
+  const flushing = useRef(false);
+  const inFlight = useRef<ListOp | null>(null);
+
+  // What the screen shows: the server's list with the waiting changes on top.
+  const view = useMemo(() => ({ ...server, rows: applyOps(server.rows, ops, tempRow) }), [server, ops]);
+
+  /** Send waiting changes in order. Stops at the first one that can't get through. */
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      for (;;) {
+        const op = outbox.get()[0];
+        if (!op) break;
+        if ((op.kind === "check" || op.kind === "remove") && op.id < 0) {
+          outbox.set(outbox.get().filter((o) => o !== op)); // its add never made it
+          continue;
+        }
+        inFlight.current = op;
+        let res: Response;
+        try {
+          res = await send(op);
+        } catch {
+          setUnreachable(true); // no signal (or it timed out): keep it for later
+          return;
+        } finally {
+          inFlight.current = null;
+        }
+        if (res.status >= 500) return; // server trouble: try again on the next refresh
+        const body = (await res.json().catch(() => ({}))) as { view?: ListView; error?: string };
+        let rest = outbox.get().filter((o) => o !== op);
+        if (res.ok && body.view) {
+          if (op.kind === "add") {
+            const row = findAdded(body.view.rows, op.name);
+            if (row) rest = remapId(rest, op.tempId, row.id);
+          }
+          setServer(body.view);
+        } else if (res.status !== 404) {
+          setToast(body.error ?? "Couldn't save a change");
+        }
+        outbox.set(rest);
+        setUnreachable(false);
+      }
+    } finally {
+      flushing.current = false;
+    }
+  }, []);
 
   // Both phones see each other's changes: refresh on open and every 15 s while visible.
   const refresh = useCallback(async () => {
-    if (pending.current > 0) return;
+    if (outbox.get().length) await flush();
     try {
-      const res = await fetch("/api/list", { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      const next = (await res.json()) as ListView;
-      if (pending.current === 0) setView(next);
-      setOffline(false);
+      const res = await fetch("/api/list", { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      if (res.ok) setServer((await res.json()) as ListView);
     } catch {
-      setOffline(!navigator.onLine);
+      // offline: keep showing what we have
     }
-  }, []);
+  }, [flush]);
 
   useEffect(() => {
     const tick = () => {
       if (document.visibilityState === "visible") void refresh();
     };
+    tick();
     const timer = setInterval(tick, POLL_MS);
-    const goOffline = () => setOffline(true);
+    const goOffline = () => setUnreachable(true);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("online", tick);
     window.addEventListener("offline", goOffline);
@@ -58,28 +120,14 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.href ? 8000 : 4000);
+    const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
 
-  async function mutate(optimistic: (v: ListView) => ListView, request: () => Promise<Response>, onOk?: () => void) {
-    const before = view;
-    setView(optimistic(view));
-    pending.current++;
-    try {
-      const res = await request();
-      const body = (await res.json().catch(() => ({}))) as { view?: ListView; error?: string };
-      if (!res.ok || !body.view) throw new Error(body.error ?? "Couldn't save");
-      setView(body.view);
-      onOk?.();
-    } catch (e) {
-      setView(before);
-      const msg = e instanceof TypeError ? "No connection. Try again when you have signal." : e instanceof Error ? e.message : "Couldn't save";
-      setToast({ text: msg });
-    } finally {
-      pending.current--;
-    }
-  }
+  const queue = (op: ListOp) => {
+    outbox.set(enqueue(outbox.get(), op, inFlight.current));
+    void flush();
+  };
 
   function add(e: FormEvent) {
     e.preventDefault();
@@ -88,54 +136,19 @@ export default function ListClient({ initial }: { initial: ListView }) {
     setText("");
     const existing = view.rows.find((r) => !r.checked && r.name.toLowerCase() === name.toLowerCase());
     if (existing) {
-      setToast({ text: `${existing.name} is already on the list` });
+      setToast(`${existing.name} is already on the list`);
       return;
     }
-    const temp: ListRowView = {
-      id: -Date.now(),
-      name,
-      checked: false,
-      productId: null,
-      category: guessCategory(name),
-      kind: null,
-      baseline: null,
-      latest: null,
-      best: null,
-      moreSpecials: 0,
-    };
-    void mutate(
-      (v) => ({ ...v, rows: [...v.rows, temp] }),
-      () => fetch("/api/list", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ name }) }),
-    );
+    queue({ kind: "add", tempId: -(Date.now() * 100 + (tempSeq++ % 100)), name });
   }
 
-  function toggle(row: ListRowView) {
-    if (row.id < 0) return;
-    const checked = !row.checked;
-    void mutate(
-      (v) => ({ ...v, rows: v.rows.map((r) => (r.id === row.id ? { ...r, checked } : r)) }),
-      () => fetch(`/api/list/${row.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ checked }) }),
-      () => {
-        if (checked && row.productId) {
-          setToast({ text: `Got ${row.name}`, action: "Log what you paid", href: `/log?product=${row.productId}&list=${row.id}` });
-        }
-      },
-    );
-  }
-
-  function remove(row: ListRowView) {
-    if (row.id < 0) return;
-    void mutate(
-      (v) => ({ ...v, rows: v.rows.filter((r) => r.id !== row.id) }),
-      () => fetch(`/api/list/${row.id}`, { method: "DELETE" }),
-    );
-  }
+  const toggle = (row: ListRowView) => queue({ kind: "check", id: row.id, checked: !row.checked });
+  const remove = (row: ListRowView) => queue({ kind: "remove", id: row.id });
 
   function clearDone() {
-    void mutate(
-      (v) => ({ ...v, rows: v.rows.filter((r) => !r.checked) }),
-      () => fetch("/api/list", { method: "DELETE" }),
-    );
+    const n = view.rows.filter((r) => r.checked).length;
+    if (!confirm(`Take the ${n} ticked item${n === 1 ? "" : "s"} off the list without logging prices?`)) return;
+    queue({ kind: "clearDone" });
   }
 
   const toBuy = view.rows.filter((r) => !r.checked);
@@ -149,12 +162,19 @@ export default function ListClient({ initial }: { initial: ListView }) {
   const deals = toBuy
     .filter((r) => r.best && r.productId && r.best.judgement.verdict === "good")
     .sort((a, b) => (a.best!.judgement.delta ?? 0) - (b.best!.judgement.delta ?? 0));
+  const waiting = ops.length;
 
   return (
     <>
       <PageHeader eyebrow="Shared list" title="Our list" right={<span className="pb-1 text-sm text-muted">{toBuy.length} to buy</span>} />
 
-      {offline && <p className="mb-3 rounded-xl bg-mid-bg px-3 py-2 text-[13px] text-mid">Offline. Showing the list as it was last loaded.</p>}
+      {unreachable && (
+        <p role="status" className="mb-3 rounded-xl bg-mid-bg px-3 py-2 text-[13px] text-mid">
+          {waiting > 0
+            ? `No signal. ${waiting} change${waiting === 1 ? " is" : "s are"} saved on this phone and will sync when you're back online.`
+            : "No signal. Showing the list as it was last loaded; you can still tick things off."}
+        </p>
+      )}
 
       <form onSubmit={add} className="sticky top-0 z-30 -mx-4 mb-4 flex gap-2 bg-paper px-4 pt-1 pb-2">
         <input
@@ -220,6 +240,27 @@ export default function ListClient({ initial }: { initial: ListView }) {
         </Section>
       ))}
 
+      {done.length > 0 && (
+        <Section
+          title={`Bought · to log · ${done.length}`}
+          aside={
+            <button type="button" onClick={clearDone} className="text-[12px] font-semibold text-muted underline-offset-2 active:underline">
+              Clear
+            </button>
+          }
+        >
+          <Card>
+            {done.map((row) => (
+              <ToLogRow key={row.id} row={row} onToggle={toggle} onRemove={remove} />
+            ))}
+          </Card>
+          <Link href="/log?receipt=1" className={`${BTN} mt-2 w-full`}>
+            Log what we paid · {done.length}
+          </Link>
+          <p className="mt-1.5 text-center text-[11px] text-muted">Once you&apos;re home and unpacked. Logged items come off the list.</p>
+        </Section>
+      )}
+
       {hasPlan && (
         <Section title="Where to buy this week">
           <Card className="px-4 py-3">
@@ -258,23 +299,6 @@ export default function ListClient({ initial }: { initial: ListView }) {
         </Section>
       )}
 
-      {done.length > 0 && (
-        <Section
-          title={`Got it · ${done.length}`}
-          aside={
-            <button type="button" onClick={clearDone} className="text-[12px] font-semibold text-muted underline-offset-2 active:underline">
-              Clear
-            </button>
-          }
-        >
-          <Card>
-            {done.map((row) => (
-              <ListRow key={row.id} row={row} pref={view.unitPref} logo={logo} onToggle={toggle} onRemove={remove} />
-            ))}
-          </Card>
-        </Section>
-      )}
-
       <p className="mt-2 text-center text-[11px] text-muted">
         {view.flyers.searches === 0
           ? "Checking this week's flyers…"
@@ -284,14 +308,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
       {toast && (
         <div role="status" className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 mx-auto max-w-xl px-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-[14px] text-white shadow-lg">
-            <span className="min-w-0 flex-1 truncate">{toast.text}</span>
-            {toast.href && (
-              <Link href={toast.href} className="shrink-0 rounded-lg bg-tag px-3 py-1.5 text-[13px] font-semibold text-ink">
-                {toast.action}
-              </Link>
-            )}
-          </div>
+          <div className="rounded-2xl bg-ink px-4 py-3 text-[14px] text-white shadow-lg">{toast}</div>
         </div>
       )}
     </>
@@ -313,13 +330,11 @@ function ListRow({
   onToggle: (r: ListRowView) => void;
   onRemove: (r: ListRowView) => void;
 }) {
-  const saving = row.id < 0;
   return (
-    <div className={`flex min-h-14 items-center gap-2 border-line py-2 pr-2 pl-2 [&:not(:first-child)]:border-t ${saving ? "opacity-60" : ""}`}>
+    <div className="flex min-h-14 items-center gap-2 border-line py-2 pr-2 pl-2 [&:not(:first-child)]:border-t">
       <button
         type="button"
         onClick={() => onToggle(row)}
-        disabled={saving}
         aria-label={row.checked ? `Untick ${row.name}` : `Tick off ${row.name}`}
         aria-pressed={row.checked}
         className="flex h-11 w-11 shrink-0 items-center justify-center"
@@ -346,7 +361,6 @@ function ListRow({
       <button
         type="button"
         onClick={() => onRemove(row)}
-        disabled={saving}
         aria-label={`Remove ${row.name}`}
         className="flex h-11 w-9 shrink-0 items-center justify-center text-muted/60 active:text-ink"
       >
@@ -385,5 +399,41 @@ function Subline({ row, pref, logo }: { row: ListRowView; pref: ListView["unitPr
       </>
     );
   }
-  return <>{row.id < 0 ? "Adding…" : "No price yet"}</>;
+  return <>{row.id < 0 ? "Waiting to sync…" : "No price yet"}</>;
+}
+
+function ToLogRow({ row, onToggle, onRemove }: { row: ListRowView; onToggle: (r: ListRowView) => void; onRemove: (r: ListRowView) => void }) {
+  return (
+    <div className="flex min-h-14 items-center gap-2 border-line py-2 pr-2 pl-2 [&:not(:first-child)]:border-t">
+      <button
+        type="button"
+        onClick={() => onToggle(row)}
+        aria-label={`Untick ${row.name}`}
+        aria-pressed
+        className="flex h-11 w-11 shrink-0 items-center justify-center"
+      >
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden>
+            <path d="M5 12l5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </button>
+      <p className="min-w-0 flex-1 truncate font-semibold">{row.name}</p>
+      {row.id > 0 && (
+        <Link href={`/log?list=${row.id}`} className="inline-flex h-8 shrink-0 items-center rounded-full bg-chip px-3 text-[12px] font-semibold active:opacity-70">
+          Log
+        </Link>
+      )}
+      <button
+        type="button"
+        onClick={() => onRemove(row)}
+        aria-label={`Remove ${row.name}`}
+        className="flex h-11 w-9 shrink-0 items-center justify-center text-muted/60 active:text-ink"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </button>
+    </div>
+  );
 }

@@ -22,6 +22,7 @@ export interface FlyerSearchResult {
   storeName: string;
   storeLogo: string | null;
   priceText: string;
+  priceCents: number;
   price: NormalizedPrice;
   sizeKnown: boolean;
   saleStory: string | null;
@@ -105,6 +106,7 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       storeName: it.storeName,
       storeLogo: it.merchantLogo,
       priceText: it.priceText,
+      priceCents: it.parsed.input.priceCents,
       price,
       sizeKnown: it.parsed.sizeKnown || override !== null,
       saleStory: it.saleStory,

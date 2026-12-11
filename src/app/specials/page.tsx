@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { Card, Chevron, Empty, Note, PageHeader, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { Card, Chevron, Empty, HistoryTag, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { formatDate } from "@/core/dates";
-import { type UnitPreference, formatCents } from "@/core/prices";
+import type { UnitPreference } from "@/core/prices";
 import { type FlyerSearch, type FlyerSearchResult, searchFlyers } from "@/server/flyer-search";
 import { getSettings } from "@/server/settings";
 import { type SpecialsRow, getSpecialsView } from "@/server/specials";
@@ -138,8 +138,7 @@ function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pr
           <span className="truncate">{r.storeName}</span>
         </p>
         <p className="text-[13px] font-semibold">
-          {r.priceText}
-          {r.regularCents && <span className="font-normal text-muted"> · reg {formatCents(r.regularCents)}</span>}
+          {r.priceText} <RegularPrice priceCents={r.priceCents} regularCents={r.regularCents} className="text-[12px] font-normal" />
         </p>
         <p className="truncate text-[12px] text-muted">{r.name}</p>
         <p className="text-[13px]">
@@ -171,7 +170,7 @@ function DealCard({ row, pref }: { row: SpecialsRow; pref: UnitPreference }) {
     <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card">
       <PhotoButton
         src={best.imageUrl}
-        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, validTo: best.validTo }}
+        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, regularCents: best.regularCents, validTo: best.validTo }}
         className="aspect-[4/3] w-full border-b border-line"
       >
         <span className="absolute top-2 left-2">
@@ -193,6 +192,16 @@ function DealCard({ row, pref }: { row: SpecialsRow; pref: UnitPreference }) {
             usual <UnitPrice price={row.baseline} pref={pref} />
           </p>
         )}
+        {best.regularCents && (
+          <p className="truncate text-[11px]">
+            <RegularPrice priceCents={best.input.priceCents} regularCents={best.regularCents} />
+          </p>
+        )}
+        {row.history && (
+          <p className="mt-1 truncate text-[11px]">
+            <HistoryTag note={row.history} pref={pref} />
+          </p>
+        )}
       </Link>
       <div className="mt-auto flex items-center justify-between px-3 pt-2 pb-3">
         <span className="text-[11px] text-muted">{row.others > 0 ? `+${row.others} more` : ""}</span>
@@ -208,7 +217,7 @@ function SpecialsItem({ row, pref }: { row: SpecialsRow; pref: UnitPreference })
     <div className="flex min-h-14 items-center gap-3 border-line px-3 py-2.5 [&:not(:first-child)]:border-t">
       <PhotoButton
         src={best.imageUrl}
-        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, validTo: best.validTo }}
+        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, regularCents: best.regularCents, validTo: best.validTo }}
         className="h-14 w-14 rounded-xl ring-1 ring-line"
       />
       <Link href={`/items/${row.productId}`} className="min-w-0 flex-1">
@@ -229,6 +238,12 @@ function SpecialsItem({ row, pref }: { row: SpecialsRow; pref: UnitPreference })
             </span>
           )}
         </p>
+        {(best.regularCents || row.history) && (
+          <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px]">
+            <RegularPrice priceCents={best.input.priceCents} regularCents={best.regularCents} />
+            <HistoryTag note={row.history} pref={pref} />
+          </p>
+        )}
       </Link>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <VerdictPill verdict={best.judgement.verdict} delta={best.judgement.delta} />

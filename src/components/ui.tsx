@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { type NormalizedPrice, type UnitPreference, formatUnitPrice } from "@/core/prices";
+import { formatDate } from "@/core/dates";
+import { type HistoryNote, percentOff } from "@/core/flyer-history";
+import { formatCents } from "@/core/prices";
 import { monogram, monogramTone } from "@/core/store-icons";
 import { type Verdict, formatDelta } from "@/core/verdict";
 
@@ -100,6 +103,35 @@ export function AwayTag() {
   return (
     <span title="Out-of-town store: kept as a record, never used as your usual price" className="ml-1.5 whitespace-nowrap rounded bg-chip px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted">
       out of town
+    </span>
+  );
+}
+
+/** "reg $8.99 · 31% off" from the flyer's own regular price. */
+export function RegularPrice({ priceCents, regularCents, className = "" }: { priceCents: number; regularCents: number | null | undefined; className?: string }) {
+  if (!regularCents) return null;
+  const pct = percentOff(priceCents, regularCents);
+  return (
+    <span className={`whitespace-nowrap text-muted ${className}`}>
+      reg {formatCents(regularCents)}
+      {pct !== null && <b className="font-semibold text-ink"> · {pct}% off</b>}
+    </span>
+  );
+}
+
+/** This week vs earlier flyers: "Lowest in 6 wks" or "Cheaper on Nov 19: $8.80/kg at FreshCo". */
+export function HistoryTag({ note, pref }: { note: HistoryNote; pref: UnitPreference }) {
+  if (!note) return null;
+  if (note.kind === "lowest") {
+    return (
+      <span title="No flyer had it cheaper in the weeks the app has seen" className="inline-block whitespace-nowrap rounded bg-tag px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-ink">
+        lowest in {note.weeks} wks
+      </span>
+    );
+  }
+  return (
+    <span title="An earlier week's flyer had it cheaper than this week's best" className="text-muted">
+      Cheaper on {formatDate(note.than.weekStart)}: <UnitPrice price={note.than.price} pref={pref} /> at {note.than.storeName}
     </span>
   );
 }

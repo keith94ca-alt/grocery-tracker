@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deletePriceAction, savePriceAction } from "@/app/actions";
+import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/actions";
 import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
 import type { UnitCode } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
-import type { LogInitial, LogProduct } from "@/server/log";
+import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
 
 const MODES: { value: EntryMode; label: string; hint: string }[] = [
   { value: "total", label: "Total", hint: "Price on the label + the weight (Costco, meat counter)" },
@@ -41,12 +41,14 @@ export default function LogForm({
   products,
   stores,
   initial,
+  receipt,
   unitPref,
   verdictSettings,
 }: {
   products: LogProduct[];
   stores: { name: string; local: boolean; logo: string | null }[];
   initial: LogInitial;
+  receipt: ReceiptState | null;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
 }) {
@@ -107,7 +109,19 @@ export default function LogForm({
         setError(r.error);
         return;
       }
-      router.push(initial.listItemId ? "/" : `/items/${r.data.productId}`);
+      router.push(receipt ? nextReceiptUrl() : initial.listItemId ? "/" : `/items/${r.data.productId}`);
+    });
+  }
+
+  // The next receipt step keeps the store and date (one shop, one receipt).
+  const nextReceiptUrl = () => `/log?receipt=1&store=${encodeURIComponent(storeName.trim())}&date=${paidOn}`;
+
+  function skip() {
+    if (!initial.listItemId) return;
+    start(async () => {
+      const r = await skipListItemAction(initial.listItemId!);
+      if (!r.ok) setError(r.error);
+      else router.push(nextReceiptUrl());
     });
   }
 
@@ -122,6 +136,7 @@ export default function LogForm({
 
   return (
     <form onSubmit={submit} className="space-y-4">
+      {initial.hint && <Note>{initial.hint}</Note>}
       <label className="block">
         <span className={LABEL}>Item</span>
         <input
@@ -299,8 +314,23 @@ export default function LogForm({
       {error && <Note tone="bad">{error}</Note>}
 
       <button type="submit" className={`${BTN} h-12 w-full text-[15px]`} disabled={pending}>
-        {pending ? "Saving…" : initial.editId ? "Save changes" : initial.listItemId ? "Save and tick off" : "Save price"}
+        {pending
+          ? "Saving…"
+          : initial.editId
+            ? "Save changes"
+            : receipt
+              ? receipt.left > 1
+                ? `Save · next (${receipt.left - 1} left)`
+                : "Save · done"
+              : initial.listItemId
+                ? "Save and take off the list"
+                : "Save price"}
       </button>
+      {receipt && initial.listItemId && (
+        <button type="button" onClick={skip} className={`${BTN_SECONDARY} w-full`} disabled={pending}>
+          Skip: didn&apos;t buy it or nothing to log
+        </button>
+      )}
       {initial.editId && (
         <button type="button" onClick={remove} className={`${BTN_SECONDARY} w-full text-bad`} disabled={pending}>
           Delete this price

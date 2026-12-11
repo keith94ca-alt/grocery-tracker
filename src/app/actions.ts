@@ -7,7 +7,7 @@ import { isUnitCode, kindOf } from "@/core/units";
 import { attempt } from "@/server/action";
 import { UserError } from "@/server/errors";
 import { setFlyerSize, setMatchRule } from "@/server/flyers";
-import { addToList } from "@/server/list";
+import { addToList, removeFromList } from "@/server/list";
 import { deletePackSize, deletePrice, logPrice, updatePrice } from "@/server/prices";
 import { deleteProduct, mergeProducts, updateProduct } from "@/server/products";
 
@@ -24,6 +24,17 @@ export async function addToListAction(name: string): Promise<ActionResult<{ alre
     const r = await addToList(text(name));
     refreshAll();
     return { alreadyThere: r.alreadyThere };
+  });
+}
+
+/** "Didn't buy it / nothing to log": take a ticked item off the list. */
+export async function skipListItemAction(listItemId: number): Promise<ActionResult> {
+  return attempt(async () => {
+    await removeFromList(id(listItemId)).catch((e) => {
+      if (!(typeof e === "object" && e && "code" in e && e.code === "P2025")) throw e;
+    });
+    refreshAll();
+    return undefined;
   });
 }
 

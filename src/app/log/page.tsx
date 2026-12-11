@@ -1,5 +1,6 @@
-import { PageHeader } from "@/components/ui";
-import { getLogContext } from "@/server/log";
+import Link from "next/link";
+import { BTN, Empty, PageHeader } from "@/components/ui";
+import { cleanCheck, getLogContext } from "@/server/log";
 import { getSettings } from "@/server/settings";
 import LogForm from "./LogForm";
 
@@ -12,17 +13,49 @@ function num(v: string | string[] | undefined): number | undefined {
 
 export default async function LogPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
+  const one = (k: string) => {
+    const v = sp[k];
+    return Array.isArray(v) ? v[0] : v;
+  };
   const settings = await getSettings();
-  const ctx = await getLogContext(settings, { product: num(sp.product), list: num(sp.list), edit: num(sp.edit) });
+  const ctx = await getLogContext(settings, {
+    product: num(sp.product),
+    list: num(sp.list),
+    edit: num(sp.edit),
+    receipt: one("receipt") === "1",
+    store: one("store"),
+    date: one("date"),
+    check: cleanCheck({ price: one("price"), mode: one("mode"), per: one("per"), amount: one("amount"), unit: one("unit"), count: one("count") }),
+  });
+
+  if (ctx.done) {
+    return (
+      <>
+        <PageHeader eyebrow="What we bought" title="All logged" />
+        <Empty>Nothing left to log. Everything you ticked off has a price.</Empty>
+        <Link href="/" className={`${BTN} mt-4 w-full`}>
+          Back to the list
+        </Link>
+      </>
+    );
+  }
+
   const editing = ctx.initial.editId !== null;
+  const title = editing ? "Edit price" : ctx.receipt ? "Log what we bought" : "Log a price";
+  const eyebrow = editing
+    ? "Fix a price"
+    : ctx.receipt
+      ? `${ctx.receipt.left} item${ctx.receipt.left === 1 ? "" : "s"} left to log`
+      : "What we paid";
   return (
     <>
-      <PageHeader eyebrow={editing ? "Fix a price" : "What we paid"} title={editing ? "Edit price" : "Log a price"} />
+      <PageHeader eyebrow={eyebrow} title={title} />
       <LogForm
         key={`${ctx.initial.editId}-${ctx.initial.productName}-${ctx.initial.listItemId}`}
         products={ctx.products}
         stores={ctx.stores.map((s) => ({ name: s.name, local: s.local, logo: s.logo }))}
         initial={ctx.initial}
+        receipt={ctx.receipt}
         unitPref={settings.unitPref}
         verdictSettings={settings.verdict}
       />

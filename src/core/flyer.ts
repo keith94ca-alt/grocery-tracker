@@ -188,10 +188,16 @@ function httpsUrl(u: string | null | undefined): string | null {
   return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : null;
 }
 
-function regularCents(raw: RawFlippItem): number | null {
+/**
+ * The flyer's regular price in the same terms as the sale price. For
+ * multi-buys Flipp gives the regular price of one ("2/$3, reg $3.50").
+ */
+function regularCents(raw: RawFlippItem, parsed: ParsedFlyerPrice): number | null {
   const now = toNumber(raw.current_price);
-  const reg = toNumber(raw.original_price);
-  return now !== null && reg !== null && reg > now ? dollarsToCents(reg) : null;
+  let reg = toNumber(raw.original_price);
+  if (now === null || reg === null) return null;
+  if (parsed.source === "multi-buy") reg *= parsed.input.quantity;
+  return reg > now ? dollarsToCents(reg) : null;
 }
 
 /** Map a raw Flipp item to our shape; null for items without a usable price. */
@@ -212,6 +218,6 @@ export function toFlyerItem(raw: RawFlippItem): FlyerItem | null {
     imageUrl: httpsUrl(raw.clean_image_url),
     pageUrl: httpsUrl(raw.page_destination_url),
     merchantLogo: httpsUrl(raw.merchant_logo),
-    regularCents: regularCents(raw),
+    regularCents: regularCents(raw, parsed),
   };
 }

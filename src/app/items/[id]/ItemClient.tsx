@@ -12,7 +12,7 @@ import {
   updateProductAction,
 } from "@/app/actions";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { BTN, BTN_SECONDARY, BTN_SMALL, Card, INPUT, LABEL, Note, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { BTN, BTN_SECONDARY, BTN_SMALL, Card, INPUT, LABEL, Note, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import { formatDate } from "@/core/dates";
 import type { UnitPreference } from "@/core/prices";
@@ -64,7 +64,7 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
       <div className="flex items-start gap-3">
         <PhotoButton
           src={s.imageUrl}
-          info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, validTo: s.validTo }}
+          info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, regularCents: s.regularCents, validTo: s.validTo }}
           className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
         />
         <div className="min-w-0 flex-1">
@@ -72,7 +72,9 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
             <StoreIcon name={s.storeName} logo={s.storeLogo} size="sm" />
             <span className="truncate">{s.storeName}</span>
           </p>
-          <p className="text-[13px] font-semibold">{s.priceText}</p>
+          <p className="text-[13px] font-semibold">
+            {s.priceText} <RegularPrice priceCents={s.input.priceCents} regularCents={s.regularCents} className="text-[12px] font-normal" />
+          </p>
           <p className="truncate text-[12px] text-muted">{s.name}</p>
           <p className="text-[13px]">
             <UnitPrice price={s.price} pref={pref} />

@@ -31,6 +31,10 @@ export interface SpecialView {
   imageUrl: string | null;
   pageUrl: string | null;
   storeLogo: string | null;
+  /** the flyer's "reg" price, same terms as priceText */
+  regularCents: number | null;
+  /** the flyer price as stated (with the household's size, if they gave one) */
+  input: PriceInput;
   judgement: Judgement;
   confirmed: boolean;
 }
@@ -158,6 +162,11 @@ export async function priceProducts(
         imageUrl: item.imageUrl,
         pageUrl: item.pageUrl,
         storeLogo: item.merchantLogo,
+        regularCents: item.regularCents,
+        input:
+          overrideSize && item.unit === "each"
+            ? { priceCents: item.priceCents, quantity: item.quantity * overrideSize.quantity, unit: overrideSize.unit }
+            : { priceCents: item.priceCents, quantity: item.quantity, unit: item.unit as UnitCode },
         judgement: judge(price, baseline, settings.verdict, packSize),
         confirmed: rule === "confirmed",
       });
