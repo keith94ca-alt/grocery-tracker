@@ -33,20 +33,42 @@ export function PhotoButton({
   className?: string;
   children?: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const onClosed = useCallback(() => setOpen(false), []);
   if (!src) return <DealPhoto src={null} className={className}>{children}</DealPhoto>;
   return (
+    <DealButton src={src} info={info} label={`Show the ${info.storeName} flyer photo bigger`} className="block shrink-0 text-left">
+      <DealPhoto src={src} className={className}>
+        {children}
+        <span aria-hidden className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/60 text-white">
+          <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          </svg>
+        </span>
+      </DealPhoto>
+    </DealButton>
+  );
+}
+
+/** Anything (a comparison row, a card) that opens the deal's flyer photo and details when tapped. */
+export function DealButton({
+  src,
+  info,
+  label,
+  className = "",
+  children,
+}: {
+  src: string | null;
+  info: DealInfo;
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const onClosed = useCallback(() => setOpen(false), []);
+  if (!src) return <div className={className}>{children}</div>;
+  return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Show the ${info.storeName} flyer photo bigger`} className="block shrink-0 text-left">
-        <DealPhoto src={src} className={className}>
-          {children}
-          <span aria-hidden className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/60 text-white">
-            <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-            </svg>
-          </span>
-        </DealPhoto>
+      <button type="button" onClick={() => setOpen(true)} aria-label={label} className={className}>
+        {children}
       </button>
       {open && <Viewer src={src} info={info} onClosed={onClosed} />}
     </>

@@ -63,7 +63,7 @@ const VERDICT_STYLE: Record<Verdict, string> = {
 };
 
 /** Good −48% / ≈ / Skip +34% / ? / New */
-export function VerdictPill({ verdict, delta }: { verdict: Verdict; delta: number | null }) {
+export function VerdictPill({ verdict, delta, title: titleOverride }: { verdict: Verdict; delta: number | null; title?: string }) {
   const label =
     verdict === "unknown"
       ? "?"
@@ -82,7 +82,7 @@ export function VerdictPill({ verdict, delta }: { verdict: Verdict; delta: numbe
     new: "No regular price paid yet",
   }[verdict];
   return (
-    <span title={title} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${VERDICT_STYLE[verdict]}`}>
+    <span title={titleOverride ?? title} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${VERDICT_STYLE[verdict]}`}>
       {label}
     </span>
   );

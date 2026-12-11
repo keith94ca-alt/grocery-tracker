@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Card, INPUT, UnitPrice, VerdictPill } from "@/components/ui";
 import { type EntryForm, buildPriceInput, parseAmount } from "@/core/price-entry";
-import { type PackSize, type UnitPreference, normalize } from "@/core/prices";
+import { type NormalizedPrice, type PackSize, type UnitPreference, normalize } from "@/core/prices";
 import type { Kind, UnitCode } from "@/core/units";
-import { type Baseline, type VerdictSettings, judge } from "@/core/verdict";
+import { type Baseline, type VerdictSettings, formatDelta, judge } from "@/core/verdict";
 
-type Chip = "kg" | "lb" | "100g" | "L" | "100mL" | "each" | "multi" | "total";
+export type Chip = "kg" | "lb" | "100g" | "L" | "100mL" | "each" | "multi" | "total";
 
 const LABEL: Record<Chip, string> = {
   kg: "/kg",
@@ -25,6 +25,18 @@ const CHIPS: Record<Kind, Chip[]> = {
   volume: ["each", "L", "100mL", "total"],
   count: ["each", "multi"],
 };
+/** For something we've never bought, offer every way a tag can read. */
+export const ALL_CHIPS: Record<Kind, Chip[]> = {
+  mass: ["lb", "kg", "100g", "each", "total"],
+  volume: ["each", "L", "100mL", "total", "multi"],
+  count: ["each", "multi", "lb", "kg", "total"],
+};
+
+export interface FlyerCheapest {
+  storeName: string;
+  /** per kg / L / item */
+  price: NormalizedPrice;
+}
 const SIZE_UNITS: UnitCode[] = ["g", "kg", "lb", "oz", "mL", "L"];
 
 function toForm(chip: Chip, price: string, amount: string, amountUnit: UnitCode, count: string): EntryForm {
@@ -42,24 +54,34 @@ function toForm(chip: Chip, price: string, amount: string, amountUnit: UnitCode,
 
 /**
  * "Is the price on this shelf tag any good?" without saving anything: type it
- * the way the tag shows it and see it in both units against what we usually pay.
+ * the way the tag shows it and see it in both units against what we usually
+ * pay and against the cheapest flyer price this week. Works for things we've
+ * never bought too (then only the flyers are there to compare with).
  */
 export default function PriceCheck({
   productId,
+  name,
   kind,
+  chips,
   baseline,
+  cheapest,
   packSize,
   unitPref,
   verdictSettings,
 }: {
-  productId: number;
+  productId: number | null;
+  /** what to call it when logging (new items are created) */
+  name: string;
   kind: Kind;
+  chips?: Chip[];
   baseline: Baseline | null;
+  cheapest: FlyerCheapest | null;
   packSize: PackSize | null;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
 }) {
-  const [chip, setChip] = useState<Chip>(CHIPS[kind][0]!);
+  const chipList = chips ?? CHIPS[kind];
+  const [chip, setChip] = useState<Chip>(chipList[0]!);
   const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
   const [amountUnit, setAmountUnit] = useState<UnitCode>(kind === "volume" ? "L" : "kg");
@@ -71,9 +93,25 @@ export default function PriceCheck({
   const built = price.trim() ? buildPriceInput(form) : null;
   const preview = built?.ok ? normalize(built.input) : null;
   const pack = chip === "each" && parseAmount(size) ? { quantity: parseAmount(size)!, unit: sizeUnit } : packSize;
-  const j = preview ? judge(preview, baseline, verdictSettings, pack) : null;
+  const j = preview && baseline ? judge(preview, baseline, verdictSettings, pack) : null;
+  const flyer =
+    preview && cheapest
+      ? judge(preview, { ...cheapest.price, storeName: cheapest.storeName, paidOn: "", stale: false }, verdictSettings, pack)
+      : null;
+  const flyerComparable = flyer && flyer.delta !== null;
+  // The pill: against what we usually pay if we have that, else against the flyers.
+  const pill =
+    j && j.delta !== null
+      ? { j, title: undefined }
+      : flyerComparable
+        ? { j: flyer!, title: "Compared with the cheapest flyer price this week" }
+        : j
+          ? { j, title: undefined }
+          : null;
 
-  const params = new URLSearchParams({ product: String(productId), mode: form.mode, price: price.trim().replace(/^\$/, "") });
+  const params = new URLSearchParams({ mode: form.mode, price: price.trim().replace(/^\$/, "") });
+  if (productId) params.set("product", String(productId));
+  else params.set("name", name);
   if (form.perUnit) params.set("per", form.perUnit);
   if (form.mode === "total" && amount) params.set("amount", amount.trim());
   if (form.mode === "total") params.set("unit", amountUnit);
@@ -82,7 +120,7 @@ export default function PriceCheck({
   return (
     <Card className="space-y-3 px-4 py-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="How the tag shows the price">
-        {CHIPS[kind].map((c) => (
+        {chipList.map((c) => (
           <button
             key={c}
             type="button"
@@ -135,18 +173,28 @@ export default function PriceCheck({
             <p className="text-[16px]">
               <UnitPrice price={preview} pref={unitPref} />
             </p>
-            <p className="text-[12px] text-muted">
-              {j?.baseline ? (
-                <>
-                  vs usual <UnitPrice price={j.baseline} pref={unitPref} /> at {j.baseline.storeName}
-                  {j.verdict === "unknown" && " · add the size of one to compare"}
-                </>
-              ) : (
-                "No usual price yet to compare with"
-              )}
-            </p>
+            {j?.baseline && (
+              <p className="text-[12px] text-muted">
+                vs usual <UnitPrice price={j.baseline} pref={unitPref} /> at {j.baseline.storeName}
+                {j.verdict === "unknown" && " · add the size of one to compare"}
+              </p>
+            )}
+            {cheapest && flyerComparable && (
+              <p className="text-[12px] text-muted">
+                vs cheapest flyer: <UnitPrice price={cheapest.price} pref={unitPref} /> at {cheapest.storeName}
+                <b className="ml-1 font-semibold text-ink">
+                  · {formatDelta(flyer!.delta!)}
+                  {flyer!.delta! < -0.005 && ", beats every flyer"}
+                </b>
+              </p>
+            )}
+            {!j?.baseline && !flyerComparable && (
+              <p className="text-[12px] text-muted">
+                {cheapest ? "The flyers price it differently, so they can't be compared." : "Not in this week's flyers and not logged yet: nothing to compare with."}
+              </p>
+            )}
           </div>
-          {j && j.baseline && <VerdictPill verdict={j.verdict} delta={j.delta} />}
+          {pill && <VerdictPill verdict={pill.j.verdict} delta={pill.j.delta} title={pill.title} />}
         </div>
       )}
       {preview && (

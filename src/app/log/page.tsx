@@ -20,6 +20,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
   const settings = await getSettings();
   const ctx = await getLogContext(settings, {
     product: num(sp.product),
+    name: one("name"),
     list: num(sp.list),
     edit: num(sp.edit),
     receipt: one("receipt") === "1",

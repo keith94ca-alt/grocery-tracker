@@ -1,10 +1,11 @@
 import "server-only";
 import { type FlyerItem, toFlyerItem } from "@/core/flyer";
+import { type StoreComparison, compareStores } from "@/core/compare";
 import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { isRunning } from "@/core/flyer-week";
 import { flyerKey, matchesProduct } from "@/core/match";
-import type { NormalizedPrice } from "@/core/prices";
+import type { NormalizedPrice, PackSize } from "@/core/prices";
 import { type Baseline, type Judgement, judge } from "@/core/verdict";
 import { db } from "./db";
 import { searchFlipp } from "./flipp";
@@ -32,13 +33,26 @@ export interface FlyerSearchResult {
   /** the item we buy that this is, if any */
   product: { id: number; name: string; onList: boolean } | null;
   judgement: Judgement | null;
+  /** it's the thing searched for (not just something Flipp thought was related) */
+  matches: boolean;
+}
+
+export interface SearchItem {
+  id: number;
+  name: string;
+  baseline: Baseline | null;
+  packSize: PackSize | null;
 }
 
 export interface FlyerSearch {
   query: string;
   results: FlyerSearchResult[];
+  /** every store's best price for the thing searched for, cheapest first */
+  comparison: StoreComparison<FlyerSearchResult> | null;
   /** our own items matching the search, with what we usually pay */
-  items: { id: number; name: string; baseline: Baseline | null }[];
+  items: SearchItem[];
+  /** the one item of ours this search is for, if it's clearly one */
+  usual: SearchItem | null;
   error: string | null;
 }
 
@@ -57,7 +71,7 @@ async function fetchFlyers(query: string, weekId: number, postalCode: string): P
 /** Search this week's flyers for anything, judged against what we pay when it's something we buy. */
 export async function searchFlyers(rawQuery: string, settings: AppSettings): Promise<FlyerSearch> {
   const query = normalizeQuery(rawQuery).slice(0, 80);
-  const empty: FlyerSearch = { query, results: [], items: [], error: null };
+  const empty: FlyerSearch = { query, results: [], comparison: null, items: [], usual: null, error: null };
   if (query.length < 2) return empty;
 
   const week = await currentWeek(settings.postalCode);
@@ -71,14 +85,15 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
   const items = products
     .filter((p) => matchesProduct(query, p.name) || p.name.toLowerCase().includes(query))
     .slice(0, 4)
-    .map((p) => ({ id: p.id, name: p.name, baseline: p.pricing.baseline }));
+    .map((p) => ({ id: p.id, name: p.name, baseline: p.pricing.baseline, packSize: p.pricing.packSize }));
+  const usual = items.length === 1 ? items[0]! : (items.find((i) => i.name.toLowerCase() === query) ?? null);
 
   let found: FlyerItem[];
   try {
     found = await fetchFlyers(query, week.id, week.postalCode);
   } catch (e) {
     console.warn("[flyers] search failed:", String(e));
-    return { ...empty, items, error: "Couldn't reach Flipp. Check your connection and try again." };
+    return { ...empty, items, usual, error: "Couldn't reach Flipp. Check your connection and try again." };
   }
 
   const included = includedFlyerStores([...new Set(found.map((i) => i.storeName))], settings.flyerStores);
@@ -115,7 +130,9 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       imageUrl: it.imageUrl,
       product: match ? { id: match.id, name: match.name, onList: onList.has(match.id) } : null,
       judgement: match ? judge(price, match.pricing.baseline, settings.verdict, match.pricing.packSize) : null,
+      matches: matchesProduct(it.name, query),
     });
   }
-  return { query, results: sortByUnitPrice(results), items, error: null };
+  const sorted = sortByUnitPrice(results);
+  return { query, results: sorted, comparison: compareStores(sorted.filter((r) => r.matches)), items, usual, error: null };
 }

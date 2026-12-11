@@ -38,6 +38,8 @@ export interface ReceiptState {
 
 export interface LogParams {
   product?: number;
+  /** a new item's name (from a flyer search for something we've never bought) */
+  name?: string;
   list?: number;
   edit?: number;
   /** step through everything ticked off ("Log all") */
@@ -128,6 +130,10 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
   }
 
   if (params.product) initial.productName = byId.get(params.product)?.name ?? "";
+  if (!initial.productName && params.name) {
+    const typed = params.name.trim().replace(/\s+/g, " ").slice(0, 80);
+    initial.productName = products.find((p) => p.name.toLowerCase() === typed.toLowerCase())?.name ?? typed;
+  }
   if (listItem) {
     initial.listItemId = listItem.id;
     if (!initial.productName) initial.productName = listItem.name;
