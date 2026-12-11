@@ -49,7 +49,7 @@ export function SearchBox({ initial }: { initial: string }) {
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search this week's flyers…"
+        placeholder="Any item: compare stores, check a price"
         aria-label="Search this week's flyers"
         enterKeyHint="search"
         autoComplete="off"

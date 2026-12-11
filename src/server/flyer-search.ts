@@ -1,6 +1,6 @@
 import "server-only";
 import { type FlyerItem, toFlyerItem } from "@/core/flyer";
-import { type StoreComparison, compareStores } from "@/core/compare";
+import { type Comparison, compareItems } from "@/core/compare";
 import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { isRunning } from "@/core/flyer-week";
@@ -47,8 +47,8 @@ export interface SearchItem {
 export interface FlyerSearch {
   query: string;
   results: FlyerSearchResult[];
-  /** every store's best price for the thing searched for, cheapest first */
-  comparison: StoreComparison<FlyerSearchResult> | null;
+  /** every flyer item that is the thing searched for, in one unit, cheapest first */
+  comparison: Comparison<FlyerSearchResult> | null;
   /** our own items matching the search, with what we usually pay */
   items: SearchItem[];
   /** the one item of ours this search is for, if it's clearly one */
@@ -134,5 +134,5 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
     });
   }
   const sorted = sortByUnitPrice(results);
-  return { query, results: sorted, comparison: compareStores(sorted.filter((r) => r.matches)), items, usual, error: null };
+  return { query, results: sorted, comparison: compareItems(sorted.filter((r) => r.matches)), items, usual, error: null };
 }

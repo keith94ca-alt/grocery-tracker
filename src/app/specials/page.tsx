@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { DealButton, PhotoButton } from "@/components/PhotoViewer";
+import { PhotoButton } from "@/components/PhotoViewer";
 import { Card, Chevron, Empty, HistoryTag, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { guessCategory } from "@/core/categories";
+import { type Ranked, nextStore } from "@/core/compare";
 import { formatDate } from "@/core/dates";
 import type { UnitPreference } from "@/core/prices";
 import type { Kind } from "@/core/units";
@@ -37,8 +38,9 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
       <PageHeader eyebrow={`Week of ${formatDate(status.weekStart)}`} title="Specials" />
       <SearchBox key="" initial="" />
       <p className="mb-4 text-[12px] leading-snug text-muted">
-        This week&apos;s Flipp flyers near {status.postalCode.slice(0, 3)} {status.postalCode.slice(3)} for the things you
-        buy, compared with what you usually pay. {status.items} flyer items from {status.included.length} stores.
+        Search anything, even what you don&apos;t usually buy, to see which store is cheapest and check a shelf price.
+        Below: this week&apos;s Flipp flyers near {status.postalCode.slice(0, 3)} {status.postalCode.slice(3)} for the
+        things you buy, compared with what you usually pay. {status.items} flyer items from {status.included.length} stores.
         {status.failedSearches > 0 && ` ${status.failedSearches} searches failed and will be retried.`}
       </p>
 
@@ -83,9 +85,8 @@ function SearchResults({
   verdict: VerdictSettings;
 }) {
   const { comparison: c, usual } = search;
-  const matching = search.results.filter((r) => r.matches);
   const related = search.results.filter((r) => !r.matches);
-  const cheapest = c?.stores[0] ?? null;
+  const cheapest = c?.rows[0] ?? null;
   const kind: Kind = c?.kind ?? usual?.baseline?.kind ?? (["Meat", "Seafood", "Produce", "Deli"].includes(guessCategory(typed)) ? "mass" : "count");
 
   return (
@@ -96,9 +97,7 @@ function SearchResults({
         </div>
       )}
 
-      {c && cheapest && <CompareCard c={c} typed={typed} pref={pref} usual={usual} verdict={verdict} />}
-
-      <Section title="Check a shelf price">
+      <Section title={`Shelf price for ${typed}`}>
         <PriceCheck
           productId={usual?.id ?? null}
           name={usual?.name ?? typed}
@@ -111,6 +110,28 @@ function SearchResults({
           verdictSettings={verdict}
         />
       </Section>
+
+      {!search.error && (!c || (c.rows.length === 0 && c.notComparable.length === 0)) && (
+        <Section title="This week's flyers">
+          <Empty>Nothing in this week&apos;s grocery flyers for &ldquo;{typed}&rdquo;.</Empty>
+        </Section>
+      )}
+
+      {c && c.rows.length > 0 && <Compare c={c} typed={typed} pref={pref} usual={usual} verdict={verdict} />}
+
+      {c && c.notComparable.length > 0 && (
+        <Section title={`Can't compare ${PER_LABEL[c.kind]} · ${c.notComparable.length}`}>
+          <Card>
+            {c.notComparable.map((r) => (
+              <ResultRow key={r.key} r={r} typed={typed} pref={pref} />
+            ))}
+          </Card>
+          <p className="mt-2 text-[12px] leading-snug text-muted">
+            The flyer gives no {c.kind === "count" ? "count" : "weight or size"} for these, so they can&apos;t go in the list
+            above.
+          </p>
+        </Section>
+      )}
 
       {search.items.length > 0 && (
         <Section title="Your items">
@@ -136,27 +157,6 @@ function SearchResults({
         </Section>
       )}
 
-      {!search.error && (
-        <Section
-          title={`${typed} in this week's flyers · ${matching.length}`}
-          aside={
-            <Link href="/specials" className="text-[12px] font-semibold text-muted underline-offset-2 active:underline">
-              Clear
-            </Link>
-          }
-        >
-          {matching.length === 0 ? (
-            <Empty>Nothing in this week&apos;s grocery flyers for &ldquo;{typed}&rdquo;.</Empty>
-          ) : (
-            <Card>
-              {matching.map((r) => (
-                <ResultRow key={r.key} r={r} typed={typed} pref={pref} />
-              ))}
-            </Card>
-          )}
-        </Section>
-      )}
-
       {related.length > 0 && (
         <Section title={`Also came up · ${related.length}`}>
           <Card>
@@ -176,7 +176,8 @@ function SearchResults({
 
 const PER_LABEL: Record<Kind, string> = { mass: "per kg", volume: "per litre", count: "per item" };
 
-function CompareCard({
+/** Every flyer item for the search, cheapest first, each with its photo so bone-in vs boneless is obvious. */
+function Compare({
   c,
   typed,
   pref,
@@ -189,31 +190,33 @@ function CompareCard({
   usual: FlyerSearch["usual"];
   verdict: VerdictSettings;
 }) {
-  const [top, next] = c.stores;
-  const max = c.stores[c.stores.length - 1]!.price.centsPerCanonical;
-  const vsUsual = usual?.baseline ? judge(top!.price, usual.baseline, verdict, usual.packSize) : null;
+  const top = c.rows[0]!;
+  const next = nextStore(c);
+  const vsUsual = usual?.baseline ? judge(top.price, usual.baseline, verdict, usual.packSize) : null;
   return (
-    <Section title={c.stores.length === 1 ? "Only one store has it this week" : `Cheapest this week · ${c.stores.length} stores`}>
+    <Section
+      title={c.storeCount === 1 ? `Only at ${top.storeName} this week` : `Cheapest first · ${c.storeCount} stores`}
+      aside={
+        <Link href="/specials" className="text-[12px] font-semibold text-muted underline-offset-2 active:underline">
+          Clear
+        </Link>
+      }
+    >
       <Card>
-        <DealButton src={top!.item.imageUrl} info={dealInfo(top!.item)} label={`Show the ${top!.storeName} flyer photo`} className="block w-full px-4 pt-3.5 pb-3 text-left">
-          <div className="flex items-start gap-3">
-            <StoreIcon name={top!.storeName} logo={top!.item.storeLogo} size="lg" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[16px] font-semibold">{top!.storeName}</p>
-              <UnitPrice price={top!.price} pref={pref} size="lg" />
-            </div>
-            {vsUsual && vsUsual.delta !== null && <VerdictPill verdict={vsUsual.verdict} delta={vsUsual.delta} />}
-          </div>
-          <p className="mt-1 truncate text-[12px] text-muted">
-            {top!.item.priceText} · {top!.item.name}
-          </p>
-          <p className="mt-1.5 text-[13px] leading-snug">
+        <div className="flex items-start gap-3 px-4 py-3">
+          <p className="min-w-0 flex-1 text-[13px] leading-snug">
+            <b>{top.storeName}</b> is cheapest at{" "}
+            <b>
+              <UnitPrice price={top.price} pref={pref} />
+            </b>
+            .
             {next ? (
               <>
-                The next cheapest, {next.storeName}, is <b>{Math.round(next.vsCheapest * 100)}% more</b>.
+                {" "}
+                Next store: {next.storeName}, <b>{Math.round(next.vsCheapest * 100)}% more</b>.
               </>
             ) : (
-              <>No other grocery flyer has {typed} this week.</>
+              <> No other grocery flyer has {typed} this week.</>
             )}
             {vsUsual?.baseline && (
               <span className="text-muted">
@@ -222,52 +225,47 @@ function CompareCard({
               </span>
             )}
           </p>
-        </DealButton>
-        {c.stores.length > 1 && (
-          <div className="border-t border-line">
-            {c.stores.map((s, i) => (
-              <DealButton
-                key={s.storeName}
-                src={s.item.imageUrl}
-                info={dealInfo(s.item)}
-                label={`${s.storeName}: show the flyer photo`}
-                className="block w-full border-line px-4 py-2.5 text-left [&:not(:first-child)]:border-t"
-              >
-                <span className="flex items-center gap-2">
-                  <StoreIcon name={s.storeName} logo={s.item.storeLogo} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{s.storeName}</span>
-                  <span className="shrink-0 text-[13px]">
-                    <UnitPrice price={s.price} pref={pref} />
-                  </span>
-                  <span className={`w-14 shrink-0 text-right text-[12px] font-semibold ${i === 0 ? "text-ink" : "text-muted"}`}>
-                    {i === 0 ? "cheapest" : `+${Math.round(s.vsCheapest * 100)}%`}
-                  </span>
-                </span>
-                <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-chip">
-                  <span
-                    className={`block h-full rounded-full ${i === 0 ? "bg-ink" : "bg-[#cfc8bb]"}`}
-                    style={{ width: `${Math.max(6, (s.price.centsPerCanonical / max) * 100)}%` }}
-                  />
-                </span>
-                <span className="mt-1 block truncate text-[11px] text-muted">
-                  {s.item.priceText} · {s.item.name}
-                </span>
-              </DealButton>
-            ))}
-          </div>
-        )}
-        {c.notComparable.length > 0 && (
-          <p className="border-t border-line px-4 py-2.5 text-[12px] leading-snug text-muted">
-            Can&apos;t be compared {PER_LABEL[c.kind]} (no {c.kind === "count" ? "count" : "weight or size"} in the flyer):{" "}
-            {c.notComparable.map((r) => `${r.storeName} ${r.priceText}`).join(", ")}
-          </p>
-        )}
+          {vsUsual && vsUsual.delta !== null && <VerdictPill verdict={vsUsual.verdict} delta={vsUsual.delta} />}
+        </div>
+        {c.rows.map((r, i) => (
+          <CompareRow key={r.item.key} r={r} first={i === 0} typed={typed} pref={pref} />
+        ))}
       </Card>
       <p className="mt-2 text-[12px] leading-snug text-muted">
-        Each store&apos;s best flyer price {PER_LABEL[c.kind]}. Check the names: bone-in, boneless and frozen can be on the
-        same list. Tap a store to see its flyer photo.
+        Ranked {PER_LABEL[c.kind]}. Check the photos: bone-in, boneless and frozen can be on the same list. Tap a photo to
+        see it bigger.
       </p>
     </Section>
+  );
+}
+
+function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; first: boolean; typed: string; pref: UnitPreference }) {
+  const it = r.item;
+  return (
+    <div data-compare-row className={`flex gap-3 border-t border-line px-3 py-3 ${first ? "bg-good-bg/60" : ""}`}>
+      <PhotoButton src={it.imageUrl} info={dealInfo(it)} className={`${first ? "h-24 w-24" : "h-[4.5rem] w-[4.5rem]"} rounded-xl ring-1 ring-line`} />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1.5 text-[14px] font-semibold">
+          <StoreIcon name={it.storeName} logo={it.storeLogo} size="sm" />
+          <span className="truncate">{it.storeName}</span>
+        </p>
+        <p className={first ? "text-[17px]" : "text-[15px]"}>
+          <UnitPrice price={r.price} pref={pref} />
+        </p>
+        <p className="line-clamp-2 text-[12px] leading-snug text-muted">
+          <span className="font-semibold text-ink">{it.priceText}</span> · {it.name}
+        </p>
+        {it.regularCents && (
+          <p className="text-[12px]">
+            <RegularPrice priceCents={it.priceCents} regularCents={it.regularCents} />
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <span data-rank className={`text-[13px] font-bold ${first ? "text-good" : "text-muted"}`}>{first ? "Cheapest" : `+${Math.round(r.vsCheapest * 100)}%`}</span>
+        <AddButton name={it.product?.name ?? typed} onList={it.product?.onList ?? false} />
+      </div>
+    </div>
   );
 }
 
@@ -280,7 +278,7 @@ function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pr
     <div className="flex gap-3 border-line px-3 py-3 [&:not(:first-child)]:border-t">
       <PhotoButton
         src={r.imageUrl}
-        info={{ storeName: r.storeName, storeLogo: r.storeLogo, priceText: r.priceText, name: r.name, saleStory: r.saleStory, regularCents: r.regularCents, validTo: r.validTo }}
+        info={dealInfo(r)}
         className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
       />
       <div className="min-w-0 flex-1">

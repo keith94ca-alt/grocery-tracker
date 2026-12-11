@@ -1,23 +1,26 @@
 /**
- * "Where is it cheapest this week?" Every store's best price for the same
- * thing, in one unit, cheapest first.
+ * "Where is it cheapest this week?" Every flyer item for the same thing, in
+ * one unit, cheapest first. All of them, not one per store: a store can have
+ * bone-in and boneless, fresh and frozen, and the photos tell them apart.
  */
 import { type NormalizedPrice, toKind } from "./prices";
 import type { Kind } from "./units";
 
-export interface StoreBest<T> {
+export interface Ranked<T> {
   storeName: string;
   item: T;
   /** in the comparison's unit */
   price: NormalizedPrice;
-  /** price / cheapest - 1: 0 for the cheapest store, 0.19 = 19% more */
+  /** price / cheapest - 1: 0 for the cheapest, 0.19 = 19% more */
   vsCheapest: number;
 }
 
-export interface StoreComparison<T> {
+export interface Comparison<T> {
   /** what everything is compared per: kg, L or item */
   kind: Kind;
-  stores: StoreBest<T>[];
+  rows: Ranked<T>[];
+  /** how many different stores are in `rows` */
+  storeCount: number;
   /** matching items that can't be priced that way (e.g. a meal kit with no weight) */
   notComparable: T[];
 }
@@ -28,25 +31,27 @@ const ORDER: Kind[] = ["mass", "volume", "count"];
 export function dominantKind(prices: NormalizedPrice[]): Kind | null {
   if (prices.length === 0) return null;
   const count = (k: Kind) => prices.filter((p) => p.kind === k).length;
-  return ORDER.reduce((best, k) => (count(k) > count(best) ? k : best), ORDER[0]!) ;
+  return ORDER.reduce((best, k) => (count(k) > count(best) ? k : best), ORDER[0]!);
 }
 
-export function compareStores<T extends { storeName: string; price: NormalizedPrice }>(items: T[], kind?: Kind): StoreComparison<T> | null {
+export function compareItems<T extends { storeName: string; price: NormalizedPrice }>(items: T[], kind?: Kind): Comparison<T> | null {
   const k = kind ?? dominantKind(items.map((i) => i.price));
   if (!k) return null;
-  const best = new Map<string, StoreBest<T>>();
+  const rows: Ranked<T>[] = [];
   const notComparable: T[] = [];
   for (const item of items) {
     const price = toKind(item.price, k);
-    if (!price) {
-      notComparable.push(item);
-      continue;
-    }
-    const cur = best.get(item.storeName);
-    if (!cur || price.centsPerCanonical < cur.price.centsPerCanonical) best.set(item.storeName, { storeName: item.storeName, item, price, vsCheapest: 0 });
+    if (price) rows.push({ storeName: item.storeName, item, price, vsCheapest: 0 });
+    else notComparable.push(item);
   }
-  const stores = [...best.values()].sort((a, b) => a.price.centsPerCanonical - b.price.centsPerCanonical || a.storeName.localeCompare(b.storeName));
-  const cheapest = stores[0]?.price.centsPerCanonical;
-  if (cheapest) for (const s of stores) s.vsCheapest = s.price.centsPerCanonical / cheapest - 1;
-  return { kind: k, stores, notComparable };
+  rows.sort((a, b) => a.price.centsPerCanonical - b.price.centsPerCanonical || a.storeName.localeCompare(b.storeName));
+  const cheapest = rows[0]?.price.centsPerCanonical;
+  if (cheapest) for (const r of rows) r.vsCheapest = r.price.centsPerCanonical / cheapest - 1;
+  return { kind: k, rows, storeCount: new Set(rows.map((r) => r.storeName)).size, notComparable };
+}
+
+/** The cheapest row from a different store than the cheapest one ("the next cheapest store"). */
+export function nextStore<T>(c: Comparison<T>): Ranked<T> | null {
+  const top = c.rows[0];
+  return (top && c.rows.find((r) => r.storeName !== top.storeName)) ?? null;
 }

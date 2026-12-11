@@ -20,6 +20,8 @@ const LABEL: Record<Chip, string> = {
   multi: "2 for…",
   total: "total + weight",
 };
+/** what the price field is "per", next to it */
+const BADGE: Record<Chip, string> = { ...LABEL, total: "total" };
 const CHIPS: Record<Kind, Chip[]> = {
   mass: ["lb", "kg", "100g", "each", "total"],
   volume: ["each", "L", "100mL", "total"],
@@ -118,32 +120,52 @@ export default function PriceCheck({
   if (form.mode === "multi") params.set("count", count);
 
   return (
-    <Card className="space-y-3 px-4 py-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="How the tag shows the price">
+    <Card className="space-y-2.5 px-3 py-3">
+      <div className="flex gap-2">
+        {chip === "multi" && (
+          <>
+            <input
+              className="h-12 w-14 shrink-0 rounded-xl border border-line bg-card px-2 text-center text-[20px] font-semibold outline-none focus:border-ink"
+              inputMode="numeric"
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              aria-label="How many"
+            />
+            <span className="flex h-12 shrink-0 items-center text-[15px] font-semibold text-muted">for</span>
+          </>
+        )}
+        <label className="relative block min-w-0 flex-1">
+          <span aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[20px] font-semibold text-muted">
+            $
+          </span>
+          <input
+            className="h-12 w-full rounded-xl border border-line bg-card pr-3 pl-8 text-[20px] font-semibold outline-none placeholder:text-[16px] placeholder:font-normal placeholder:text-muted/70 focus:border-ink"
+            inputMode="decimal"
+            enterKeyHint="done"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            placeholder={chip === "multi" ? "7.00" : "Shelf price"}
+            aria-label="Price on the tag"
+          />
+        </label>
+        {chip !== "multi" && (
+          <span className="flex h-12 shrink-0 items-center rounded-xl bg-chip px-3 text-[15px] font-semibold" aria-hidden>
+            {BADGE[chip]}
+          </span>
+        )}
+      </div>
+      <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]" role="group" aria-label="How the tag shows the price">
         {chipList.map((c) => (
           <button
             key={c}
             type="button"
             aria-pressed={c === chip}
             onClick={() => setChip(c)}
-            className={`h-8 rounded-full px-3 text-[13px] font-semibold ${c === chip ? "bg-ink text-white" : "bg-chip text-ink"}`}
+            className={`h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap ${c === chip ? "bg-ink text-white" : "bg-chip text-ink"}`}
           >
             {LABEL[c]}
           </button>
         ))}
-      </div>
-      <div className="flex gap-2">
-        {chip === "multi" && (
-          <input className={`${INPUT} w-16`} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} aria-label="How many" />
-        )}
-        <input
-          className={`${INPUT} text-[18px] font-semibold`}
-          inputMode="decimal"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          placeholder={chip === "multi" ? "for $7.00" : "Price on the tag"}
-          aria-label="Price on the tag"
-        />
       </div>
       {chip === "total" && (
         <div className="flex gap-2">
@@ -182,10 +204,13 @@ export default function PriceCheck({
             {cheapest && flyerComparable && (
               <p className="text-[12px] text-muted">
                 vs cheapest flyer: <UnitPrice price={cheapest.price} pref={unitPref} /> at {cheapest.storeName}
-                <b className="ml-1 font-semibold text-ink">
-                  · {formatDelta(flyer!.delta!)}
-                  {flyer!.delta! < -0.005 && ", beats every flyer"}
-                </b>
+                {(pill?.j !== flyer || flyer!.delta! < -0.005) && (
+                  <b className="ml-1 font-semibold text-ink">
+                    · {pill?.j !== flyer && formatDelta(flyer!.delta!)}
+                    {pill?.j !== flyer && flyer!.delta! < -0.005 && ", "}
+                    {flyer!.delta! < -0.005 && "beats every flyer"}
+                  </b>
+                )}
               </p>
             )}
             {!j?.baseline && !flyerComparable && (

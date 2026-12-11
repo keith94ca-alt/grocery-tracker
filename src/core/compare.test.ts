@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareStores, dominantKind } from "./compare";
+import { compareItems, dominantKind, nextStore } from "./compare";
 import { normalize } from "./prices";
 
 const lb = (store: string, cents: number, name = "Lamb Leg") => ({ storeName: store, name, price: normalize({ priceCents: cents, quantity: 1, unit: "lb" }) });
@@ -17,26 +17,35 @@ const lamb = [
   each("Longos", 17499, "LEG OF LAMB TRADITIONAL MEAL KIT"),
 ];
 
-describe("compareStores", () => {
-  const c = compareStores(lamb)!;
-  it("compares per kg, cheapest store first", () => {
+describe("compareItems", () => {
+  const c = compareItems(lamb)!;
+  it("compares per kg, cheapest first", () => {
     expect(c.kind).toBe("mass");
-    expect(c.stores.map((s) => s.storeName)).toEqual(["FreshCo", "Food Basics", "Real Canadian Superstore", "Loblaws", "Zehrs", "Sobeys", "Longos"]);
-    expect(Math.round(c.stores[0]!.price.centsPerCanonical)).toBe(1089); // $10.89/kg
-    expect(c.stores[0]!.vsCheapest).toBe(0);
-    expect(Math.round(c.stores[1]!.vsCheapest * 100)).toBe(19);
+    expect(c.rows.map((s) => s.storeName)).toEqual(["FreshCo", "Food Basics", "Real Canadian Superstore", "Loblaws", "Zehrs", "Sobeys", "Longos"]);
+    expect(Math.round(c.rows[0]!.price.centsPerCanonical)).toBe(1089); // $10.89/kg
+    expect(c.rows[0]!.vsCheapest).toBe(0);
+    expect(Math.round(c.rows[1]!.vsCheapest * 100)).toBe(19);
+    expect(c.storeCount).toBe(7);
   });
-  it("keeps one row per store (its best) and lists what can't be compared", () => {
-    expect(c.stores.filter((s) => s.storeName === "Longos")).toHaveLength(1);
+  it("lists what can't be compared that way", () => {
     expect(c.notComparable.map((i) => i.name)).toEqual(["LEG OF LAMB TRADITIONAL MEAL KIT"]);
   });
+  it("keeps every item of a store (bone-in and boneless both show)", () => {
+    const two = compareItems([lb("Sobeys", 1299, "Boneless Lamb Leg"), lb("Sobeys", 799, "Bone-in Lamb Leg"), lb("Metro", 899)])!;
+    expect(two.rows.map((r) => `${r.storeName} ${r.item.name}`)).toEqual(["Sobeys Bone-in Lamb Leg", "Metro Lamb Leg", "Sobeys Boneless Lamb Leg"]);
+    expect(two.storeCount).toBe(2);
+    expect(nextStore(two)?.storeName).toBe("Metro");
+  });
+  it("next store is null when only one store has it", () => {
+    expect(nextStore(compareItems([lb("Sobeys", 1299), lb("Sobeys", 799)])!)).toBeNull();
+  });
   it("can be forced to a unit", () => {
-    const e = compareStores(lamb, "count")!;
-    expect(e.stores.map((s) => s.storeName)).toEqual(["Longos"]);
+    const e = compareItems(lamb, "count")!;
+    expect(e.rows.map((s) => s.storeName)).toEqual(["Longos"]);
     expect(e.notComparable).toHaveLength(7);
   });
   it("handles nothing", () => {
-    expect(compareStores([])).toBeNull();
+    expect(compareItems([])).toBeNull();
     expect(dominantKind([])).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { AwayTag, BTN_SECONDARY, Card, Chevron, Empty, HistoryTag, PageHeader, R
 import { CATEGORIES } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { describeInput } from "@/core/prices";
-import { compareStores } from "@/core/compare";
+import { compareItems } from "@/core/compare";
 import { findLogo } from "@/core/store-icons";
 import { judge } from "@/core/verdict";
 import { getStoreLogos } from "@/server/flyers";
@@ -25,7 +25,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
 
   const { baseline } = product;
   const pref = settings.unitPref;
-  const cheapest = compareStores(product.specials)?.stores[0] ?? null;
+  const cheapest = compareItems(product.specials)?.rows[0] ?? null;
 
   return (
     <>
@@ -44,6 +44,19 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           Log a price
         </Link>
       </div>
+
+      <Section title="Check a shelf price">
+        <PriceCheck
+          productId={product.productId}
+          name={product.name}
+          kind={product.kind}
+          baseline={baseline}
+          cheapest={cheapest ? { storeName: cheapest.storeName, price: cheapest.price } : null}
+          packSize={product.packSize}
+          unitPref={pref}
+          verdictSettings={settings.verdict}
+        />
+      </Section>
 
       <Section title="What we usually pay">
         <Card className="px-4 py-4">
@@ -64,19 +77,6 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             </p>
           )}
         </Card>
-      </Section>
-
-      <Section title="Check a price">
-        <PriceCheck
-          productId={product.productId}
-          name={product.name}
-          kind={product.kind}
-          baseline={baseline}
-          cheapest={cheapest ? { storeName: cheapest.storeName, price: cheapest.price } : null}
-          packSize={product.packSize}
-          unitPref={pref}
-          verdictSettings={settings.verdict}
-        />
       </Section>
 
       <Section title={`On special this week · ${product.specials.length}`}>
