@@ -8,7 +8,8 @@ import { outbox } from "./outbox-store";
  * every page, and in localStorage so reopening with no signal shows the last
  * synced list, never an older one.
  */
-const VIEW_KEY = "gt-list-view-v1";
+/** Bump when ListView changes shape: an old copy must never be shown by new code. */
+const VIEW_KEY = "gt-list-view-v2";
 const STUCK_KEY = "gt-list-stuck-v1";
 const REQUEST_TIMEOUT_MS = 10_000;
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -58,9 +59,11 @@ function send(op: ListOp): Promise<Response> {
   const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   switch (op.kind) {
     case "add":
-      return fetch("/api/list", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ name: op.name }), signal });
+      return fetch("/api/list", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ name: op.name, amount: op.amount ?? undefined }), signal });
     case "check":
       return fetch(`/api/list/${op.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ checked: op.checked }), signal });
+    case "amount":
+      return fetch(`/api/list/${op.id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ amount: op.amount }), signal });
     case "remove":
       return fetch(`/api/list/${op.id}`, { method: "DELETE", signal });
     case "clearDone":
@@ -79,7 +82,7 @@ async function sendAll() {
   for (;;) {
     const op = outbox.get()[0];
     if (!op) return;
-    if ((op.kind === "check" || op.kind === "remove") && op.id < 0) {
+    if ((op.kind === "check" || op.kind === "amount" || op.kind === "remove") && op.id < 0) {
       outbox.set(outbox.get().filter((o) => o !== op)); // its add never made it
       continue;
     }

@@ -95,3 +95,16 @@ describe("readAnswer", () => {
     [200, null, "retry"], [502, null, "retry"], [429, null, "retry"], [403, null, "retry"],
   ])("%i -> %s", (status, body, r) => expect(readAnswer(status, body)).toBe(r));
 });
+
+describe("amounts", () => {
+  const two = { quantity: 2, unit: "each" as const };
+  it("show at once, keep only the last tap, and follow an offline add to its real id", () => {
+    let q: ListOp[] = [{ kind: "add", tempId: -5, name: "Milk" }];
+    q = enqueue(q, { kind: "amount", id: -5, amount: two });
+    q = enqueue(q, { kind: "amount", id: -5, amount: { quantity: 3, unit: "each" } });
+    expect(q).toHaveLength(2);
+    expect(applyOps(rows, q, make).at(-1)).toMatchObject({ name: "Milk", amount: { quantity: 3 } });
+    expect(remapId(q, -5, 42)[1]).toMatchObject({ kind: "amount", id: 42 });
+  });
+  it("come back with Undo", () => expect(putBackOps([{ id: 1, name: "Milk", checked: false, amount: two }], () => -1)).toEqual([{ kind: "add", tempId: -1, name: "Milk", amount: two }]));
+});

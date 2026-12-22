@@ -58,6 +58,11 @@ model PricePaid {
   createdAt         DateTime @default(now())
   /// made by the phone per log form, so retrying after a lost reply can't save it twice
   clientKey         String?  @unique
+  /// logged off the list: what this item cost in total on that trip...
+  tripCents         Int?
+  /// ...and what it would have cost at the cheapest place, for the same amount
+  expectedCents     Int?
+  expectedStore     String?
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Restrict)
@@ -87,6 +92,14 @@ model ListItem {
   productId Int?
   checked   Boolean   @default(false)
   checkedAt DateTime?
+  /// how much to buy ("each" = packages); null = not set
+  quantity  Float?
+  unit      String?
+  /// the cheapest way to buy it when it was ticked off, kept because flyers change
+  expectedCents    Int?
+  expectedStore    String?
+  expectedQuantity Float?
+  expectedUnit     String?
   sortOrder Int       @default(0)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt

@@ -10,13 +10,15 @@ describe("buildPlan", () => {
       { name: "Butter", special: null, usualStore: "Costco" },
       { name: "Bananas", special: { storeName: "FreshCo", verdict: "good", delta: -0.1 }, usualStore: null },
       { name: "Bread", special: { storeName: "Sobeys", verdict: "new", delta: null }, usualStore: null },
+      { name: "Yogurt", special: null, usualStore: null },
     ]);
     expect(plan.specials.map((s) => [s.storeName, s.items.map((i) => i.name)])).toEqual([
       ["FreshCo", ["Chicken breast", "Bananas"]],
       ["T&T", ["Drumsticks"]],
+      ["Sobeys", ["Bread"]],
     ]);
     expect(plan.usual).toEqual([{ storeName: "Costco", items: [{ name: "Thighs", delta: null }, { name: "Butter", delta: null }] }]);
-    expect(plan.unknown).toEqual(["Bread"]);
+    expect(plan.unknown).toEqual(["Yogurt"]);
   });
   it("ties go to the bigger saving", () => {
     const plan = buildPlan([

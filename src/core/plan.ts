@@ -16,7 +16,7 @@ export interface StorePlan {
 }
 
 export interface ShoppingPlan {
-  /** Stores with good specials, most items first, then biggest saving. */
+  /** Stores with good specials (or the only price we know), most items first, then biggest saving. */
   specials: StorePlan[];
   /** Items with no good special, grouped by where you usually pay least. */
   usual: StorePlan[];
@@ -44,6 +44,8 @@ export function buildPlan(rows: PlanInput[]): ShoppingPlan {
   for (const r of rows) {
     if (r.special && r.special.verdict === "good") specials.push({ store: r.special.storeName, name: r.name, delta: r.special.delta });
     else if (r.usualStore) usual.push({ store: r.usualStore, name: r.name, delta: null });
+    // Never bought, so nothing to compare with, but it is in a flyer: that's where to get it.
+    else if (r.special) specials.push({ store: r.special.storeName, name: r.name, delta: null });
     else unknown.push(r.name);
   }
   return { specials: group(specials), usual: group(usual), unknown };

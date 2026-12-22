@@ -68,10 +68,11 @@ meal ideas, inflation stats, dashboards for their own sake.
 - [x] QA-01 to QA-24, 26 to 30; from QA-25: comma lists, singular/plural, typo clean-up
 - [x] Migration `qa_fixes`: adds columns only; never-bought meat/seafood/produce/deli switch to per kg
 
-### Trip costs (approved 2026-12-22)
-- [ ] Quantities on the list (packages, or a weight for meat suggested from last time)
-- [ ] Projected total from the cheapest current prices, plus the best single store
-- [ ] Paid vs projected after a trip
+### Trip costs (approved 2026-12-22) ✅
+- [x] Quantities on the list (packages, or a weight for meat suggested from last time)
+- [x] Projected total from the cheapest current prices, plus the best single store
+- [x] Paid vs projected after a trip (saved when an item is ticked off; `/trips`)
+- [x] Migration `quantities_and_trips`: adds columns only
 
 ### Phase 5: Cutover
 - [x] Offline: service worker keeps the list, items and prices readable with no signal

@@ -1,6 +1,8 @@
 import "server-only";
 import { isIsoDate, localDate } from "@/core/dates";
 import { normalize, type PackSize, type PriceInput } from "@/core/prices";
+import { type Amount, isAmount } from "@/core/quantity";
+import { boughtAmount, expectedFor, paidFor, statedPerUnit } from "@/core/trip";
 import { isUnitCode, kindOf } from "@/core/units";
 import { MAX_PRICE_CENTS } from "@/core/price-entry";
 import { db } from "./db";
@@ -25,6 +27,8 @@ export interface PriceArgs {
   listItemId?: number | null;
   /** One per log form: saving again with the same key corrects that price instead of adding another. */
   clientKey?: string | null;
+  /** How much was bought, for the trip total (a weighed pack says it itself). */
+  bought?: Amount | null;
 }
 
 function validate(args: PriceArgs) {
@@ -91,12 +95,39 @@ function priceData(args: PriceArgs, productId: number, storeId: number) {
   };
 }
 
+/** Logged off the list: what it cost on this trip, and what the cheapest place would have charged for the same amount. */
+async function tripData(tx: Tx, args: PriceArgs) {
+  if (!args.listItemId) return {};
+  const bought = args.bought && isAmount(args.bought) ? args.bought : null;
+  const tripCents = paidFor(args.input, bought);
+  const row = await tx.listItem.findUnique({ where: { id: args.listItemId } });
+  // Saved before and only the reply was lost: the row is gone, the projection is already on the price.
+  if (!row) return { tripCents };
+  const amount = { quantity: row.expectedQuantity, unit: row.expectedUnit };
+  if (tripCents === null || row.expectedCents === null || !isAmount(amount)) return { tripCents };
+  return { tripCents, expectedCents: expectedFor({ cents: row.expectedCents, amount }, boughtAmount(args.input, bought)), expectedStore: row.expectedStore };
+}
+
+/** Fixing a price fixes the trip it was part of: same amount bought, unless the new price says otherwise. */
+function correctedTrip(old: { tripCents: number | null; expectedCents: number | null; quantity: number; unit: string; kind: string; centsPerCanonical: number }, input: PriceInput) {
+  if (old.tripCents === null) return {};
+  const now = normalize(input);
+  if (now.kind !== old.kind) return { tripCents: null, expectedCents: null, expectedStore: null };
+  const before = old.tripCents / old.centsPerCanonical;
+  const weighed = now.kind !== "count" && !statedPerUnit(input);
+  const after = weighed ? input.priceCents / now.centsPerCanonical : before;
+  return {
+    tripCents: weighed ? input.priceCents : Math.round(now.centsPerCanonical * before),
+    expectedCents: old.expectedCents === null ? null : Math.round((old.expectedCents * after) / before),
+  };
+}
+
 export async function logPrice(args: PriceArgs) {
   validate(args);
   return locked(() =>
     db.$transaction(async (tx) => {
       const { product, store } = await resolve(args, tx);
-      const data = priceData(args, product.id, store.id);
+      const data = { ...priceData(args, product.id, store.id), ...(await tripData(tx, args)) };
       const price = args.clientKey
         ? await tx.pricePaid.upsert({ where: { clientKey: args.clientKey }, update: data, create: { ...data, clientKey: args.clientKey } })
         : await tx.pricePaid.create({ data });
@@ -113,7 +144,8 @@ export async function updatePrice(id: number, args: PriceArgs) {
   return locked(() =>
     db.$transaction(async (tx) => {
       const { product, store } = await resolve(args, tx);
-      const data = priceData(args, product.id, store.id);
+      const old = await tx.pricePaid.findUniqueOrThrow({ where: { id } });
+      const data = { ...priceData(args, product.id, store.id), ...correctedTrip(old, args.input) };
       const price = await tx.pricePaid.update({ where: { id }, data });
       await kindFromOnlyPrice(tx, product.id, data.kind);
       await rememberPack(tx, product.id, store.id, args);

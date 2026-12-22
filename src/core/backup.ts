@@ -4,6 +4,7 @@
  */
 import { isIsoDate } from "./dates";
 import { nameKey, storeKey } from "./names";
+import { type Amount, isAmount } from "./quantity";
 import { isUnitCode } from "./units";
 
 export const BACKUP_APP = "grocery-tracker";
@@ -26,9 +27,24 @@ export interface Backup {
     paidOn: string;
     note: string | null;
     createdAt: string;
+    tripCents: number | null;
+    expectedCents: number | null;
+    expectedStore: string | null;
   }[];
   packSizes: { productId: number; storeId: number; quantity: number; unit: string }[];
-  listItems: { name: string; productId: number | null; checked: boolean; sortOrder: number; createdAt: string }[];
+  listItems: {
+    name: string;
+    productId: number | null;
+    checked: boolean;
+    sortOrder: number;
+    createdAt: string;
+    quantity: number | null;
+    unit: string | null;
+    expectedCents: number | null;
+    expectedStore: string | null;
+    expectedQuantity: number | null;
+    expectedUnit: string | null;
+  }[];
   matchRules: { productId: number; flyerKey: string; status: string }[];
   flyerSizes: { flyerKey: string; storeName: string; quantity: number; unit: string }[];
   settings: { key: string; value: string }[];
@@ -74,6 +90,14 @@ function unit(o: Obj, where: string): string {
 function date(o: Obj, key: string): string {
   const v = o[key];
   return typeof v === "string" && !Number.isNaN(new Date(v).getTime()) ? v : new Date(0).toISOString();
+}
+
+// Added in Dec 2026: older backups don't have these, so they're optional and never a reason to refuse a file.
+const optionalCents = (o: Obj, key: string) => (typeof o[key] === "number" && Number.isInteger(o[key]) && (o[key] as number) >= 0 ? (o[key] as number) : null);
+const optionalText = (o: Obj, key: string) => (typeof o[key] === "string" && (o[key] as string).trim() ? (o[key] as string) : null);
+function amountOr<T>(o: Obj, quantity: string, unit: string, none: { [K in keyof T]: null }, map: (a: Amount) => T): T | { [K in keyof T]: null } {
+  const a = { quantity: o[quantity], unit: o[unit] };
+  return isAmount(a) ? map(a) : none;
 }
 
 /** id -> the id of the first entry with the same name. */
@@ -139,6 +163,9 @@ export function parseBackup(raw: unknown): ParseResult {
         paidOn,
         note: typeof p.note === "string" && p.note.trim() ? p.note : null,
         createdAt: date(p, "createdAt"),
+        tripCents: optionalCents(p, "tripCents"),
+        expectedCents: optionalCents(p, "expectedCents"),
+        expectedStore: optionalText(p, "expectedStore"),
       };
     });
     const packSizes = arr(raw, "packSizes").map((p, i) => ({
@@ -153,6 +180,10 @@ export function parseBackup(raw: unknown): ParseResult {
       checked: bool(l, "checked", false),
       sortOrder: typeof l.sortOrder === "number" && Number.isInteger(l.sortOrder) ? l.sortOrder : 0,
       createdAt: date(l, "createdAt"),
+      ...amountOr(l, "quantity", "unit", { quantity: null, unit: null }, (a) => ({ quantity: a.quantity, unit: a.unit })),
+      ...amountOr(l, "expectedQuantity", "expectedUnit", { expectedQuantity: null, expectedUnit: null }, (a) => ({ expectedQuantity: a.quantity, expectedUnit: a.unit })),
+      expectedCents: optionalCents(l, "expectedCents"),
+      expectedStore: optionalText(l, "expectedStore"),
     }));
     const matchRules = arr(raw, "matchRules").map((m, i) => {
       const status = str(m, "status", `match ${i + 1}`);

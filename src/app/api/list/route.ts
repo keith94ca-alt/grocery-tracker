@@ -10,11 +10,11 @@ export async function GET() {
   }
 }
 
-/** Add an item: { name } */
+/** Add an item: { name, amount?: { quantity, unit } } */
 export async function POST(req: Request) {
   try {
     const body = await readJson(req);
-    const r = await addToList(typeof body.name === "string" ? body.name : "");
+    const r = await addToList(typeof body.name === "string" ? body.name : "", body.amount);
     return NextResponse.json({ view: await getListView(), id: r.item.id, alreadyThere: r.alreadyThere });
   } catch (e) {
     return errorResponse(e);

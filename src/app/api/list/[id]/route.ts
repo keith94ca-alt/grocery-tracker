@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { UserError } from "@/server/errors";
 import { errorResponse, idParam, readJson } from "@/server/http";
-import { getListView, removeFromList, setChecked } from "@/server/list";
+import { getListView, removeFromList, setAmount, setChecked } from "@/server/list";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Tick or untick: { checked } */
+/** Tick or untick: { checked }. How much to buy: { amount: { quantity, unit } | null } */
 export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const id = idParam((await params).id);
     const body = await readJson(req);
-    if (typeof body.checked !== "boolean") throw new UserError("checked must be true or false");
-    await setChecked(id, body.checked);
+    if (body.checked !== undefined && typeof body.checked !== "boolean") throw new UserError("checked must be true or false");
+    if (body.checked === undefined && body.amount === undefined) throw new UserError("Nothing to change");
+    if (body.amount !== undefined) await setAmount(id, body.amount);
+    if (typeof body.checked === "boolean") await setChecked(id, body.checked);
     return NextResponse.json({ view: await getListView() });
   } catch (e) {
     return errorResponse(e);

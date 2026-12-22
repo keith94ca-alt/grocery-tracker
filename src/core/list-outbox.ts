@@ -3,9 +3,12 @@
  * phone and sent in order when the connection comes back. The screen always
  * shows the last server copy with the waiting changes applied on top.
  */
+import type { Amount } from "./quantity";
 
 export type ListOp =
-  | { kind: "add"; tempId: number; name: string }
+  | { kind: "add"; tempId: number; name: string; amount?: Amount | null }
+  /** how much to buy */
+  | { kind: "amount"; id: number; amount: Amount }
   | { kind: "check"; id: number; checked: boolean }
   | { kind: "remove"; id: number }
   /** ids: the ticked rows that were on the screen (older queued changes have none: all ticked) */
@@ -15,20 +18,25 @@ export interface OutboxRow {
   id: number;
   name: string;
   checked: boolean;
+  /** how much to buy; null or missing = not set */
+  amount?: Amount | null;
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** The server's rows with the waiting changes applied. Safe to re-apply changes the server already has. */
-export function applyOps<R extends OutboxRow>(rows: R[], ops: ListOp[], makeRow: (tempId: number, name: string) => R): R[] {
+export function applyOps<R extends OutboxRow>(rows: R[], ops: ListOp[], makeRow: (tempId: number, name: string, amount: Amount | null) => R): R[] {
   let out = rows;
   for (const op of ops) {
     switch (op.kind) {
       case "add":
-        if (!out.some((r) => r.id === op.tempId || (!r.checked && same(r.name, op.name)))) out = [...out, makeRow(op.tempId, op.name)];
+        if (!out.some((r) => r.id === op.tempId || (!r.checked && same(r.name, op.name)))) out = [...out, makeRow(op.tempId, op.name, op.amount ?? null)];
         break;
       case "check":
         out = out.map((r) => (r.id === op.id ? { ...r, checked: op.checked } : r));
+        break;
+      case "amount":
+        out = out.map((r) => (r.id === op.id ? { ...r, amount: op.amount } : r));
         break;
       case "remove":
         out = out.filter((r) => r.id !== op.id);
@@ -47,10 +55,10 @@ export function applyOps<R extends OutboxRow>(rows: R[], ops: ListOp[], makeRow:
  * changes to it are kept (and pointed at its real id once it's saved).
  */
 export function enqueue(ops: ListOp[], op: ListOp, inFlight: ListOp | null = null): ListOp[] {
-  if (op.kind === "check") return [...ops.filter((o) => !(o.kind === "check" && o.id === op.id && o !== inFlight)), op];
+  if (op.kind === "check" || op.kind === "amount") return [...ops.filter((o) => !(o.kind === op.kind && o.id === op.id && o !== inFlight)), op];
   if (op.kind === "remove") {
     const pendingAdd = ops.some((o) => o.kind === "add" && o.tempId === op.id && o !== inFlight);
-    const rest = ops.filter((o) => o === inFlight || !((o.kind === "check" || o.kind === "remove") && o.id === op.id));
+    const rest = ops.filter((o) => o === inFlight || !((o.kind === "check" || o.kind === "amount" || o.kind === "remove") && o.id === op.id));
     // Removing something that was never sent: forget it entirely.
     return pendingAdd ? rest.filter((o) => !(o.kind === "add" && o.tempId === op.id)) : [...rest, op];
   }
@@ -60,7 +68,7 @@ export function enqueue(ops: ListOp[], op: ListOp, inFlight: ListOp | null = nul
 /** Once an offline add is saved, later changes to it use its real id. */
 export function remapId(ops: ListOp[], tempId: number, realId: number): ListOp[] {
   return ops.map((o) => {
-    if ((o.kind === "check" || o.kind === "remove") && o.id === tempId) return { ...o, id: realId };
+    if ((o.kind === "check" || o.kind === "amount" || o.kind === "remove") && o.id === tempId) return { ...o, id: realId };
     if (o.kind === "clearDone" && o.ids?.includes(tempId)) return { ...o, ids: o.ids.map((i) => (i === tempId ? realId : i)) };
     return o;
   });
@@ -70,7 +78,7 @@ export function remapId(ops: ListOp[], tempId: number, realId: number): ListOp[]
 export function putBackOps(rows: OutboxRow[], newTempId: () => number): ListOp[] {
   return rows.flatMap((r) => {
     const tempId = newTempId();
-    const add: ListOp = { kind: "add", tempId, name: r.name };
+    const add: ListOp = { kind: "add", tempId, name: r.name, ...(r.amount ? { amount: r.amount } : {}) };
     return r.checked ? [add, { kind: "check", id: tempId, checked: true } satisfies ListOp] : [add];
   });
 }
@@ -82,6 +90,8 @@ export function describeOp(op: ListOp, nameOf: (id: number) => string | undefine
       return `add ${op.name}`;
     case "check":
       return `${op.checked ? "tick" : "un-tick"} ${nameOf(op.id) ?? "an item"}`;
+    case "amount":
+      return `change how much ${nameOf(op.id) ?? "of an item"} to buy`;
     case "remove":
       return `remove ${nameOf(op.id) ?? "an item"}`;
     case "clearDone":

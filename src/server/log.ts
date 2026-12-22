@@ -3,6 +3,7 @@ import { isIsoDate, localDate } from "@/core/dates";
 import { findByName, storeKey } from "@/core/names";
 import { type EntryForm, type EntryMode, MAX_PRICE_CENTS, type PerUnit, formFromInput, parseAmount, parseMoney } from "@/core/price-entry";
 import { findLogo } from "@/core/store-icons";
+import { type Amount, isAmount } from "@/core/quantity";
 import { type UnitCode, isUnitCode, kindOf } from "@/core/units";
 import type { Baseline } from "@/core/verdict";
 import { db } from "./db";
@@ -34,6 +35,8 @@ export interface LogInitial {
   size: { amount: string; unit: UnitCode } | null;
   /** this week's good special at a different store than the receipt being logged */
   offer: { storeName: string; priceText: string; form: EntryForm } | null;
+  /** logging off the list: how much was planned, and the cheapest it could have cost */
+  trip: { amount: Amount | null; expected: { cents: number; storeName: string; amount: Amount } | null } | null;
   /** asked to edit a price that's gone */
   missing: boolean;
 }
@@ -116,6 +119,7 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
     hint: null,
     size: params.size ?? null,
     offer: null,
+    trip: null,
     missing: false,
   };
 
@@ -146,6 +150,7 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
         hint: null,
         size: null,
         offer: null,
+        trip: null,
         missing: false,
       };
     } else initial.missing = true;
@@ -159,6 +164,12 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
   }
   if (listItem) {
     initial.listItemId = listItem.id;
+    const planned = { quantity: listItem.quantity, unit: listItem.unit };
+    const amount = { quantity: listItem.expectedQuantity, unit: listItem.expectedUnit };
+    initial.trip = {
+      amount: isAmount(planned) ? planned : null,
+      expected: isAmount(amount) && listItem.expectedCents !== null ? { cents: listItem.expectedCents, storeName: listItem.expectedStore ?? "", amount } : null,
+    };
     if (!initial.productName) initial.productName = listItem.name;
   }
   const productId = params.product ?? listItem?.productId ?? null;

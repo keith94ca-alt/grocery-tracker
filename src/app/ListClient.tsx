@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { EstimateCard, LastTripLink } from "@/components/TripCards";
 import { AwayTag, BTN, Card, DealPhoto, Empty, LINK_BUTTON, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder, guessCategory } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { type ListOp, applyOps, newer, putBackOps } from "@/core/list-outbox";
 import { cleanName, findByName } from "@/core/names";
+import { type Amount, parseListEntry } from "@/core/quantity";
 import { findLogo } from "@/core/store-icons";
 import { formatDelta } from "@/core/verdict";
 import type { ListRowView, ListView } from "@/server/list";
+import AmountStepper from "./AmountStepper";
 import { listStore } from "./list-store";
 import { outbox } from "./outbox-store";
 
 const TOAST_MS = 6000;
 
-function tempRow(id: number, name: string): ListRowView {
-  return { id, name, checked: false, productId: null, category: guessCategory(name), kind: null, baseline: null, latest: null, best: null, moreSpecials: 0 };
+function tempRow(id: number, name: string, amount: Amount | null): ListRowView {
+  return { id, name, checked: false, productId: null, category: guessCategory(name), kind: null, baseline: null, latest: null, best: null, moreSpecials: 0, amount, suggested: null };
 }
 
 export default function ListClient({ initial }: { initial: ListView }) {
@@ -43,26 +46,29 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
   function add(e: FormEvent) {
     e.preventDefault();
-    const known = (n: string) => !!findByName(view.products, n);
+    const known = (n: string) => !!findByName(view.products, n, { loose: true });
     // "milk, eggs, bread" is three things, unless it's an item that's really called that.
     const typed = cleanName(text);
-    const names = known(typed) ? [typed] : text.split(/[,;\n]/).map(cleanName).filter(Boolean);
+    const names = known(typed) ? [typed] : text.split(/(?<!\d),|,(?!\d)|[;\n]/).map(cleanName).filter(Boolean);
     if (names.length === 0) return;
     const tooLong = names.find((n) => n.length > 100);
     if (tooLong) return setToast({ text: "That name is too long" });
     setText("");
     const there: string[] = [];
     const add: ListOp[] = [];
-    for (const name of names) {
+    for (const entry of names) {
+      const { name, amount } = parseListEntry(entry, known);
       const existing = findByName(view.rows.filter((r) => !r.checked), name, { loose: true });
-      if (existing) there.push(existing.name);
-      else add.push({ kind: "add", tempId: listStore.newTempId(), name });
+      if (!existing) add.push({ kind: "add", tempId: listStore.newTempId(), name, ...(amount ? { amount } : {}) });
+      else if (amount) add.push({ kind: "amount", id: existing.id, amount });
+      else there.push(existing.name);
     }
     if (there.length) setToast({ text: `${there.join(", ")} ${there.length === 1 ? "is" : "are"} already on the list` });
     if (add.length) listStore.queue(...add);
   }
 
   const toggle = (row: ListRowView) => listStore.queue({ kind: "check", id: row.id, checked: !row.checked });
+  const setAmount = (row: ListRowView, amount: Amount) => listStore.queue({ kind: "amount", id: row.id, amount });
   const remove = (row: ListRowView) => {
     listStore.queue({ kind: "remove", id: row.id });
     setToast({ text: `${row.name} removed`, undo: [row] });
@@ -141,6 +147,8 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
       {view.rows.length === 0 && <Empty>The list is empty. Add what you need above.</Empty>}
 
+      {view.rows.length > 0 && <EstimateCard estimate={view.estimate} logo={logo} waiting={waiting > 0} />}
+
       {deals.length > 0 && (
         <section className="mb-5" aria-label="Deals for your list">
           <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Deals for your list</h2>
@@ -176,7 +184,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
         <Section key={cat} title={cat}>
           <Card>
             {groups.get(cat)!.map((row) => (
-              <ListRow key={row.id} row={row} pref={view.unitPref} logo={logo} onToggle={toggle} onRemove={remove} />
+              <ListRow key={row.id} row={row} pref={view.unitPref} logo={logo} onToggle={toggle} onRemove={remove} onAmount={setAmount} />
             ))}
           </Card>
         </Section>
@@ -241,6 +249,8 @@ export default function ListClient({ initial }: { initial: ListView }) {
         </Section>
       )}
 
+      {view.lastTrip && <LastTripLink trip={view.lastTrip} />}
+
       <p className="mt-2 text-center text-[11px] text-muted">
         {view.flyers.fetching || view.flyers.searches === 0
           ? "Checking this week's flyers…"
@@ -272,51 +282,44 @@ function ListRow({
   logo,
   onToggle,
   onRemove,
+  onAmount,
 }: {
   row: ListRowView;
   pref: ListView["unitPref"];
   logo: LogoFor;
   onToggle: (r: ListRowView) => void;
   onRemove: (r: ListRowView) => void;
+  onAmount: (r: ListRowView, a: Amount) => void;
 }) {
+  const name = <span className="line-clamp-2 min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]">{row.name}</span>;
   return (
-    <div className="flex min-h-14 items-center gap-2 border-line py-2 pr-2 pl-2 [&:not(:first-child)]:border-t">
-      <button
-        type="button"
-        onClick={() => onToggle(row)}
-        aria-label={row.checked ? `Untick ${row.name}` : `Tick off ${row.name}`}
-        aria-pressed={row.checked}
-        className="flex h-11 w-11 shrink-0 items-center justify-center"
-      >
-        {row.checked ? (
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-white">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden>
-              <path d="M5 12l5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </span>
-        ) : (
-          <span className="h-6 w-6 rounded-full border-2 border-[#8c8578]" />
-        )}
+    <div className="flex items-start gap-1 border-line py-1.5 pr-1 pl-2 [&:not(:first-child)]:border-t">
+      <button type="button" onClick={() => onToggle(row)} aria-label={`Tick off ${row.name}`} aria-pressed={false} className="flex h-11 w-11 shrink-0 items-center justify-center">
+        <span className="h-6 w-6 rounded-full border-2 border-[#8c8578]" />
       </button>
-      <Link href={row.productId ? `/items/${row.productId}` : "/"} className="min-w-0 flex-1 py-1" aria-disabled={!row.productId}>
-        <p className={`truncate font-semibold ${row.checked ? "text-muted line-through" : ""}`}>{row.name}</p>
-        {!row.checked && (
-          <p className="text-[12px] text-muted">
+      <div className="min-w-0 flex-1">
+        <div className="flex min-h-11 items-center gap-1">
+          {row.productId ? (
+            <Link href={`/items/${row.productId}`} className="flex min-h-11 min-w-0 flex-1 items-center">
+              {name}
+            </Link>
+          ) : (
+            <span className="min-w-0 flex-1">{name}</span>
+          )}
+          <AmountStepper row={row} pref={pref} onChange={(a) => onAmount(row, a)} />
+          <button type="button" onClick={() => onRemove(row)} aria-label={`Remove ${row.name}`} className="ml-1 flex h-11 w-9 shrink-0 items-center justify-center text-muted/60 active:text-ink">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+        <div className="-mt-1 flex items-center gap-2 pr-2.5 pb-1">
+          <p className="min-w-0 flex-1 text-[12px] text-muted">
             <Subline row={row} pref={pref} logo={logo} />
           </p>
-        )}
-      </Link>
-      {!row.checked && row.best && !usualIsBetter(row) && <VerdictPill verdict={row.best.judgement.verdict} delta={row.best.judgement.delta} />}
-      <button
-        type="button"
-        onClick={() => onRemove(row)}
-        aria-label={`Remove ${row.name}`}
-        className="flex h-11 w-9 shrink-0 items-center justify-center text-muted/60 active:text-ink"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
+          {row.best && !usualIsBetter(row) && <VerdictPill verdict={row.best.judgement.verdict} delta={row.best.judgement.delta} />}
+        </div>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/core/action-result";
 import { buildPriceInput, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { isAmount } from "@/core/quantity";
 import { isUnitCode, kindOf } from "@/core/units";
 import { attempt } from "@/server/action";
 import { UserError } from "@/server/errors";
@@ -51,6 +52,7 @@ export interface SavePriceArgs {
   rememberSize: boolean;
   listItemId: number | null;
   clientKey: string;
+  bought: { quantity: number; unit: string } | null;
 }
 
 const MODES: EntryMode[] = ["total", "per", "each", "multi"];
@@ -84,6 +86,7 @@ export async function savePriceAction(raw: SavePriceArgs): Promise<ActionResult<
       rememberSize: raw.rememberSize === true,
       listItemId: raw.listItemId ? id(raw.listItemId) : null,
       clientKey: text(raw.clientKey, 60) || null,
+      bought: raw.bought && isAmount(raw.bought) ? raw.bought : null,
     };
     const r = raw.editId ? await updatePrice(id(raw.editId), args) : await logPrice(args);
     refreshAll();

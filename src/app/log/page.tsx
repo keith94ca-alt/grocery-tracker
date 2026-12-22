@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { TripCard } from "@/components/TripCards";
 import { BTN, Empty, PageHeader } from "@/components/ui";
+import { isIsoDate } from "@/core/dates";
 import { cleanCheck, cleanSize, getLogContext } from "@/server/log";
 import { getSettings } from "@/server/settings";
+import { getTrips } from "@/server/trips";
 import LogForm from "./LogForm";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -31,10 +34,12 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
   });
 
   if (ctx.done) {
+    const date = one("date");
+    const [trip] = date && isIsoDate(date) ? await getTrips({ date }) : [];
     return (
       <>
         <PageHeader eyebrow="What we bought" title="All logged" />
-        <Empty>Nothing left to log. Everything you ticked off has a price.</Empty>
+        {trip ? <TripCard trip={trip} title="This trip" /> : <Empty>Nothing left to log. Everything you ticked off has a price.</Empty>}
         <Link href="/" className={`${BTN} mt-4 w-full`}>
           Back to the list
         </Link>

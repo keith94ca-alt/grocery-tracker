@@ -16,6 +16,8 @@ export interface PaidRow extends PaidPrice {
   storeId: number;
   input: PriceInput;
   note: string | null;
+  /** total handed over, when it was logged off the list */
+  tripCents: number | null;
 }
 
 export interface SpecialView {
@@ -91,6 +93,7 @@ export function toPaidRow(p: PriceRecord): PaidRow {
     local: p.store.local,
     input: { priceCents: p.priceCents, quantity: p.quantity, unit: p.unit as UnitCode },
     note: p.note,
+    tripCents: p.tripCents,
   };
 }
 

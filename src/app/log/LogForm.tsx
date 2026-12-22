@@ -6,11 +6,13 @@ import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/ac
 import { callAction } from "@/app/call-action";
 import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate } from "@/core/dates";
-import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { findByName, nameKey, storeKey } from "@/core/names";
-import { formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
+import { formatCents, formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
+import { type Amount, formatAmount, isAmount } from "@/core/quantity";
 import { unusualPrice } from "@/core/sanity";
-import type { UnitCode } from "@/core/units";
+import { boughtAmount, expectedFor, paidFor } from "@/core/trip";
+import { type UnitCode, kindOf } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
 import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
 
@@ -70,6 +72,12 @@ export default function LogForm({
   const [packUnit, setPackUnit] = useState<UnitCode>(initial.size?.unit ?? "g");
   // Saving again after a lost reply must correct the same price, not add a second one.
   const [clientKey] = useState(newKey);
+  // How much was bought, only when logging off the list. Starts at what was planned.
+  const [boughtText, setBoughtText] = useState<{ each?: string; weight?: string }>(() => {
+    const planned = initial.trip?.amount;
+    return !planned ? {} : planned.unit === "each" ? { each: String(planned.quantity) } : { weight: String(planned.quantity) };
+  });
+  const plannedUnit = initial.trip?.amount && initial.trip.amount.unit !== "each" ? initial.trip.amount.unit : null;
   /** the odd-looking price we've already asked about */
   const [asked, setAsked] = useState<string | null>(null);
   const [rememberSize, setRememberSize] = useState(false);
@@ -97,6 +105,16 @@ export default function LogForm({
   const preview = built.ok ? normalize(built.input) : null;
   const verdict = preview && product ? judge(preview, product.baseline, verdictSettings, pack) : null;
   const question = built.ok && preview ? unusualPrice(built.input, preview, product?.baseline ?? null, pack) : null;
+  // A weighed pack says how much it is; a shelf price ($/kg, each) doesn't.
+  const asks: "each" | "weight" | null = !initial.trip || form.mode === "total" ? null : form.mode === "per" ? "weight" : "each";
+  const perVolume = form.perUnit === "L" || form.perUnit === "100mL";
+  const boughtUnit: UnitCode = asks === "each" ? "each" : plannedUnit && (kindOf(plannedUnit) === "volume") === perVolume ? plannedUnit : perVolume ? "L" : form.perUnit === "lb" ? "lb" : "kg";
+  const boughtValue = asks === "each" ? (boughtText.each ?? (form.mode === "multi" ? (form.count ?? "") : "1")) : (boughtText.weight ?? "");
+  const boughtRaw = asks ? { quantity: parseAmount(boughtValue, boughtUnit), unit: boughtUnit } : null;
+  const bought: Amount | null = boughtRaw && isAmount(boughtRaw) ? boughtRaw : null;
+  const boughtBad = asks !== null && boughtValue.trim() !== "" && !bought;
+  const tripCents = initial.trip && built.ok ? paidFor(built.input, bought) : null;
+  const expected = initial.trip?.expected && built.ok ? { ...initial.trip.expected, cents: expectedFor(initial.trip.expected, boughtAmount(built.input, bought)) } : null;
   const askNow = question !== null && asked === question;
   // Local stores first (most recent first), then out-of-town ones.
   const recentStores = [...stores.filter((s) => s.local), ...stores.filter((s) => !s.local)].slice(0, 6);
@@ -104,6 +122,7 @@ export default function LogForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (size && !size.ok) return setError(size.error);
+    if (boughtBad) return setError("Can't read how much you bought. Type a number, or leave it empty.");
     if (question && !askNow) {
       setError(null);
       return setAsked(question);
@@ -122,6 +141,7 @@ export default function LogForm({
         rememberSize: form.mode === "total" && rememberSize,
         listItemId: initial.listItemId,
         clientKey,
+        bought,
       }));
       if (!r.ok) {
         setError(r.error);
@@ -307,6 +327,23 @@ export default function LogForm({
         </div>
       )}
 
+      {asks && (
+        <label className="block">
+          <span className={LABEL}>{asks === "each" ? "How many did you buy?" : "How much did you buy? (optional)"}</span>
+          <span className="flex items-center gap-2">
+            <input
+              className={`${INPUT} w-28`}
+              inputMode={asks === "each" ? "numeric" : "decimal"}
+              value={boughtValue}
+              onChange={(e) => setBoughtText((b) => ({ ...b, [asks]: e.target.value }))}
+              placeholder={asks === "each" ? "1" : "e.g. 1.5"}
+            />
+            {asks === "weight" && <span className="text-[14px] text-muted">{boughtUnit}</span>}
+          </span>
+          <span className="mt-1 block text-[12px] text-muted">For the trip total. It doesn&apos;t change the price above.</span>
+        </label>
+      )}
+
       {preview && (
         <div className="flex items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-line">
           <div className="min-w-0 flex-1">
@@ -321,6 +358,16 @@ export default function LogForm({
           </div>
           {verdict && <VerdictPill verdict={verdict.verdict} delta={verdict.delta} />}
         </div>
+      )}
+      {tripCents !== null && (
+        <p className="px-1 text-[13px] leading-snug text-muted">
+          This trip: <b className="font-semibold text-ink">{formatCents(tripCents)}</b>
+          {bought && (bought.unit !== "each" || bought.quantity > 1) && ` for ${formatAmount(bought)}`}
+          {expected &&
+            (tripCents === expected.cents
+              ? ", the cheapest we knew of."
+              : `, ${formatCents(Math.abs(tripCents - expected.cents))} ${tripCents > expected.cents ? "more" : "less"} than ${expected.storeName} (${formatCents(expected.cents)}).`)}
+        </p>
       )}
 
       <div className="grid grid-cols-2 gap-2">
