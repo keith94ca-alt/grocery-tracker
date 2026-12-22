@@ -8,7 +8,8 @@ export type ListOp =
   | { kind: "add"; tempId: number; name: string }
   | { kind: "check"; id: number; checked: boolean }
   | { kind: "remove"; id: number }
-  | { kind: "clearDone" };
+  /** ids: the ticked rows that were on the screen (older queued changes have none: all ticked) */
+  | { kind: "clearDone"; ids?: number[] };
 
 export interface OutboxRow {
   id: number;
@@ -33,7 +34,7 @@ export function applyOps<R extends OutboxRow>(rows: R[], ops: ListOp[], makeRow:
         out = out.filter((r) => r.id !== op.id);
         break;
       case "clearDone":
-        out = out.filter((r) => !r.checked);
+        out = out.filter((r) => !(r.checked && (!op.ids || op.ids.includes(r.id))));
         break;
     }
   }
@@ -58,7 +59,55 @@ export function enqueue(ops: ListOp[], op: ListOp, inFlight: ListOp | null = nul
 
 /** Once an offline add is saved, later changes to it use its real id. */
 export function remapId(ops: ListOp[], tempId: number, realId: number): ListOp[] {
-  return ops.map((o) => ((o.kind === "check" || o.kind === "remove") && o.id === tempId ? { ...o, id: realId } : o));
+  return ops.map((o) => {
+    if ((o.kind === "check" || o.kind === "remove") && o.id === tempId) return { ...o, id: realId };
+    if (o.kind === "clearDone" && o.ids?.includes(tempId)) return { ...o, ids: o.ids.map((i) => (i === tempId ? realId : i)) };
+    return o;
+  });
+}
+
+/** Undo a remove or Clear: add the rows again, ticked if they were. */
+export function putBackOps(rows: OutboxRow[], newTempId: () => number): ListOp[] {
+  return rows.flatMap((r) => {
+    const tempId = newTempId();
+    const add: ListOp = { kind: "add", tempId, name: r.name };
+    return r.checked ? [add, { kind: "check", id: tempId, checked: true } satisfies ListOp] : [add];
+  });
+}
+
+/** What a change was, for "Couldn't save: …". */
+export function describeOp(op: ListOp, nameOf: (id: number) => string | undefined): string {
+  switch (op.kind) {
+    case "add":
+      return `add ${op.name}`;
+    case "check":
+      return `${op.checked ? "tick" : "un-tick"} ${nameOf(op.id) ?? "an item"}`;
+    case "remove":
+      return `remove ${nameOf(op.id) ?? "an item"}`;
+    case "clearDone":
+      return "clear the ticked items";
+  }
+}
+
+/** The copy to show: the newest one. A slow answer or a page kept for offline use never replaces a newer list. */
+export function newer<V extends { updatedAt: string }>(a: V | null, b: V | null): V | null {
+  if (!a || !b) return a ?? b;
+  return b.updatedAt > a.updatedAt ? b : a;
+}
+
+export type SendResult = "saved" | "gone" | "refused" | "retry" | "failing";
+
+/**
+ * What an answer to a change means. Only an answer from our own app counts: a
+ * tunnel's 403/429/502 page or a Wi-Fi login page says nothing about the change.
+ */
+export function readAnswer(status: number, body: unknown): SendResult {
+  const o = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+  if (status >= 200 && status < 300 && "view" in o) return "saved";
+  if (typeof o.error !== "string") return "retry";
+  if (status === 404) return "gone";
+  if (status === 400) return "refused";
+  return status === 500 ? "failing" : "retry";
 }
 
 /** Find the row an add created in the server's answer. */

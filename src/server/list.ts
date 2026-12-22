@@ -1,5 +1,6 @@
 import "server-only";
 import { categoryOrder } from "@/core/categories";
+import { cleanName } from "@/core/names";
 import { buildPlan, type ShoppingPlan } from "@/core/plan";
 import type { Kind } from "@/core/units";
 import type { Baseline } from "@/core/verdict";
@@ -7,7 +8,8 @@ import { db } from "./db";
 import { UserError } from "./errors";
 import { ensureFlyerQueries, flyerStatus, getStoreLogos, maybeRefreshFlyers } from "./flyers";
 import { type PaidRow, type SpecialView, priceProducts } from "./pricing";
-import { cleanName, findOrCreateProduct } from "./products";
+import { locked } from "./lock";
+import { findOrCreateProduct } from "./products";
 import { getSettings, type AppSettings } from "./settings";
 
 export interface ListRowView {
@@ -30,16 +32,19 @@ export interface ListView {
   unitPref: AppSettings["unitPref"];
   /** store logos by logoKey(name) */
   logos: Record<string, string>;
-  flyers: { weekStart: string; items: number; searches: number; failedSearches: number };
+  flyers: { weekStart: string; items: number; searches: number; failedSearches: number; fetching: boolean };
+  /** when the server read this: a phone keeps the newest copy it has seen */
   updatedAt: string;
 }
 
 export async function getListView(): Promise<ListView> {
+  // Stamped before reading, so a slow answer can never look newer than a change made meanwhile.
+  const updatedAt = new Date().toISOString();
   maybeRefreshFlyers();
   const settings = await getSettings();
   // Every list row should point at an item (older data may not).
   for (const orphan of await db.listItem.findMany({ where: { productId: null } })) {
-    const product = await findOrCreateProduct(orphan.name);
+    const product = await locked(() => findOrCreateProduct(orphan.name));
     await db.listItem.update({ where: { id: orphan.id }, data: { productId: product.id, name: product.name } });
   }
   const [items, products, status, logos] = await Promise.all([
@@ -86,36 +91,62 @@ export async function getListView(): Promise<ListView> {
     products,
     unitPref: settings.unitPref,
     logos,
-    flyers: { weekStart: status.weekStart, items: status.items, searches: status.searches, failedSearches: status.failedSearches },
-    updatedAt: new Date().toISOString(),
+    flyers: { weekStart: status.weekStart, items: status.items, searches: status.searches, failedSearches: status.failedSearches, fetching: status.fetching },
+    updatedAt,
   };
 }
 
-/** Add by name. Reuses an existing item (any case) and never duplicates an open row. */
+/** Add by name. Reuses an existing item (any case, singular or plural) and never duplicates an open row. */
 export async function addToList(name: string) {
   const clean = cleanName(name);
   if (!clean) throw new UserError("Type an item to add");
-  const product = await findOrCreateProduct(clean);
-  const open = await db.listItem.findFirst({ where: { productId: product.id, checked: false } });
-  if (open) return { item: open, alreadyThere: true };
-  const max = await db.listItem.aggregate({ _max: { sortOrder: true } });
-  const item = await db.listItem.create({
-    data: { name: product.name, productId: product.id, sortOrder: (max._max.sortOrder ?? 0) + 1 },
+  return locked(async () => {
+    const product = await findOrCreateProduct(clean);
+    const open = await db.listItem.findFirst({ where: { productId: product.id, checked: false } });
+    if (open) return { item: open, alreadyThere: true };
+    const max = await db.listItem.aggregate({ _max: { sortOrder: true } });
+    const item = await db.listItem.create({
+      data: { name: product.name, productId: product.id, sortOrder: (max._max.sortOrder ?? 0) + 1 },
+    });
+    // Look it up in this week's flyers in the background.
+    ensureFlyerQueries([product.name]).catch((e) => console.warn("[flyers]", String(e)));
+    return { item, alreadyThere: false };
   });
-  // Look it up in this week's flyers in the background.
-  ensureFlyerQueries([product.name]).catch((e) => console.warn("[flyers]", String(e)));
-  return { item, alreadyThere: false };
 }
 
 export async function setChecked(id: number, checked: boolean) {
-  await db.listItem.update({ where: { id }, data: { checked, checkedAt: checked ? new Date() : null } });
+  await locked(async () => {
+    const row = await db.listItem.update({ where: { id }, data: { checked, checkedAt: checked ? new Date() : null } });
+    // Un-ticking something that was added again meanwhile: one open row is enough.
+    if (!checked && row.productId !== null) {
+      const twin = await db.listItem.findFirst({ where: { productId: row.productId, checked: false, id: { not: id } } });
+      if (twin) await db.listItem.delete({ where: { id } });
+    }
+  });
 }
+
+const DAY_MS = 86_400_000;
 
 export async function removeFromList(id: number) {
-  await db.listItem.delete({ where: { id } });
+  await locked(async () => {
+    const row = await db.listItem.delete({ where: { id } });
+    if (row.checked || row.productId === null) return;
+    // A typo ("Mlik") shouldn't live in Items forever: forget an item made today that was never used.
+    await db.product.deleteMany({
+      where: {
+        id: row.productId,
+        createdAt: { gt: new Date(Date.now() - DAY_MS) },
+        prices: { none: {} },
+        listItems: { none: {} },
+        packSizes: { none: {} },
+        matchRules: { none: {} },
+      },
+    });
+  });
 }
 
-export async function clearDone() {
-  const { count } = await db.listItem.deleteMany({ where: { checked: true } });
+/** Clear ticked rows: the ones that were on the screen when Clear was tapped, not ones ticked since on the other phone. */
+export async function clearDone(ids: number[] | null) {
+  const { count } = await locked(() => db.listItem.deleteMany({ where: { checked: true, ...(ids ? { id: { in: ids } } : {}) } }));
   return count;
 }

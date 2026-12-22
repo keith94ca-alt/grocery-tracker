@@ -38,8 +38,29 @@ describe("parseBackup", () => {
     const badDate = structuredClone(good);
     badDate.prices[0]!.paidOn = "12/03/2026";
     expect(parseBackup(badDate)).toMatchObject({ ok: false });
-    const dupStore = structuredClone(good);
-    dupStore.stores.push({ id: 3, name: "costco", local: true });
-    expect(parseBackup(dupStore)).toEqual({ ok: false, error: "Duplicate store names" });
+  });
+  it("merges names that only differ in case or accents instead of refusing the file", () => {
+    const b = structuredClone(good);
+    b.stores.push({ id: 3, name: "costco", local: true });
+    b.products.push({ id: 6, name: "Crème fraîche", category: "Dairy", kind: "count" }, { id: 7, name: "CRÈME FRAÎCHE", category: "Other", kind: "count" });
+    b.prices.push({ ...b.prices[0]!, id: 10, productId: 7, storeId: 3 });
+    b.packSizes.push({ productId: 5, storeId: 3, quantity: 2, unit: "kg" });
+    b.listItems.push({ ...b.listItems[0]!, name: "Crème fraîche", productId: 6 }, { ...b.listItems[0]!, name: "CRÈME FRAÎCHE", productId: 7 });
+    const r = parseBackup(b);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.backup.products.map((p) => p.id)).toEqual([5, 6]);
+    expect(r.backup.stores.map((s) => s.id)).toEqual([1, 2]);
+    expect(r.backup.prices[1]).toMatchObject({ productId: 6, storeId: 1 });
+    expect(r.backup.packSizes).toHaveLength(1);
+    expect(r.backup.listItems).toHaveLength(2);
+  });
+  it("refuses empty and cut-off files", () => {
+    expect(parseBackup({ app: "grocery-tracker", version: 1 })).toMatchObject({ ok: false, error: expect.stringContaining("incomplete") });
+    const { prices: _prices, ...cut } = structuredClone(good);
+    expect(_prices).toHaveLength(1);
+    expect(parseBackup(cut)).toMatchObject({ ok: false, error: expect.stringContaining("prices") });
+    const empty = Object.fromEntries(Object.entries(good).map(([k, v]) => [k, Array.isArray(v) ? [] : v]));
+    expect(parseBackup(empty)).toMatchObject({ ok: false, error: expect.stringContaining("empty") });
   });
 });

@@ -7,7 +7,7 @@ import { isUnitCode, kindOf } from "@/core/units";
 import { attempt } from "@/server/action";
 import { UserError } from "@/server/errors";
 import { setFlyerSize, setMatchRule } from "@/server/flyers";
-import { addToList, removeFromList } from "@/server/list";
+import { addToList, removeFromList, setChecked } from "@/server/list";
 import { deletePackSize, deletePrice, logPrice, updatePrice } from "@/server/prices";
 import { deleteProduct, mergeProducts, updateProduct } from "@/server/products";
 
@@ -27,10 +27,11 @@ export async function addToListAction(name: string): Promise<ActionResult<{ alre
   });
 }
 
-/** "Didn't buy it / nothing to log": take a ticked item off the list. */
-export async function skipListItemAction(listItemId: number): Promise<ActionResult> {
+/** A ticked item without a price: "bought" takes it off the list, "not-bought" puts it back to buy. */
+export async function skipListItemAction(listItemId: number, what: "bought" | "not-bought"): Promise<ActionResult> {
   return attempt(async () => {
-    await removeFromList(id(listItemId)).catch((e) => {
+    const row = id(listItemId);
+    await (what === "not-bought" ? setChecked(row, false) : removeFromList(row)).catch((e) => {
       if (!(typeof e === "object" && e && "code" in e && e.code === "P2025")) throw e;
     });
     refreshAll();
@@ -49,6 +50,7 @@ export interface SavePriceArgs {
   packSize: { quantity: number; unit: string } | null;
   rememberSize: boolean;
   listItemId: number | null;
+  clientKey: string;
 }
 
 const MODES: EntryMode[] = ["total", "per", "each", "multi"];
@@ -81,6 +83,7 @@ export async function savePriceAction(raw: SavePriceArgs): Promise<ActionResult<
       packSize: pack,
       rememberSize: raw.rememberSize === true,
       listItemId: raw.listItemId ? id(raw.listItemId) : null,
+      clientKey: text(raw.clientKey, 60) || null,
     };
     const r = raw.editId ? await updatePrice(id(raw.editId), args) : await logPrice(args);
     refreshAll();

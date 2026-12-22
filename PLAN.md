@@ -64,6 +64,15 @@ meal ideas, inflation stats, dashboards for their own sake.
 - [x] Remembers how the item was last bought; pack sizes per item + store (Costco: just the price next time)
 - [x] Edit / delete prices from the item's history
 
+### QA fixes (report 2026-12-22, workspace/qa) ✅
+- [x] QA-01 to QA-24, 26 to 30; from QA-25: comma lists, singular/plural, typo clean-up
+- [x] Migration `qa_fixes`: adds columns only; never-bought meat/seafood/produce/deli switch to per kg
+
+### Trip costs (approved 2026-12-22)
+- [ ] Quantities on the list (packages, or a weight for meat suggested from last time)
+- [ ] Projected total from the cheapest current prices, plus the best single store
+- [ ] Paid vs projected after a trip
+
 ### Phase 5: Cutover
 - [x] Offline: service worker keeps the list, items and prices readable with no signal
 - [x] Backup (JSON) + restore, prices as CSV (both units)

@@ -4,6 +4,7 @@
  */
 import { CATEGORIES, guessCategory } from "./categories";
 import { v1TimestampToDate } from "./dates";
+import { nameKey, storeKey } from "./names";
 import { dollarsToCents, normalize } from "./prices";
 import type { Kind, UnitCode } from "./units";
 
@@ -109,10 +110,6 @@ function v2Category(item: V1Item): string {
   return guessCategory(item.name);
 }
 
-export function storeKey(name: string): string {
-  return name.trim().toLowerCase().replace(/[.'’]/g, "").replace(/\s+/g, " ");
-}
-
 function toDate(v: Date | string | number): Date | null {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v;
   if (typeof v === "number") return new Date(v);
@@ -194,14 +191,14 @@ export function convertV1(data: V1Data): V2Import {
   if (targets > 0) notes.push(`${targets} target price(s) not imported: v2 judges prices against what you paid instead.`);
 
   // Shopping list: link to a product by id, or by name.
-  const byName = new Map(data.items.map((i) => [i.name.trim().toLowerCase(), i.id]));
+  const byName = new Map(data.items.map((i) => [nameKey(i.name), i.id]));
   const list: ImportedListItem[] = data.list
     .filter((l) => l.name.trim())
     .map((l, idx) => ({
       name: l.name.trim(),
       productV1Id:
         (l.itemId !== null && itemById.has(l.itemId) ? l.itemId : null) ??
-        byName.get(l.name.trim().toLowerCase()) ??
+        byName.get(nameKey(l.name)) ??
         null,
       checked: truthy(l.checked),
       sortOrder: l.sortOrder ?? idx,

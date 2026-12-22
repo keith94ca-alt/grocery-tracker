@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ListOp, applyOps, enqueue, findAdded, remapId } from "./list-outbox";
+import { type ListOp, applyOps, enqueue, findAdded, newer, putBackOps, readAnswer, remapId } from "./list-outbox";
 
 const rows = [
   { id: 1, name: "Butter", checked: false },
@@ -58,4 +58,40 @@ describe("remapId / findAdded", () => {
     expect(remapId(q, -5, 42)).toEqual([{ kind: "check", id: 42, checked: true }, { kind: "remove", id: 3 }]);
     expect(findAdded([...rows, { id: 42, name: "Milk", checked: false }], " milk ")?.id).toBe(42);
   });
+});
+
+describe("clear only what was on the screen", () => {
+  it("leaves rows ticked on the other phone", () => {
+    const two = [...rows, { id: 3, name: "Eggs", checked: true }];
+    expect(applyOps(two, [{ kind: "clearDone", ids: [2] }], make).map((r) => r.id)).toEqual([1, 3]);
+    expect(remapId([{ kind: "clearDone", ids: [-5, 2] }], -5, 42)).toEqual([{ kind: "clearDone", ids: [42, 2] }]);
+  });
+});
+
+describe("putBackOps", () => {
+  it("adds removed rows again, ticked if they were", () => {
+    let n = 0;
+    expect(putBackOps(rows, () => --n)).toEqual([
+      { kind: "add", tempId: -1, name: "Butter" },
+      { kind: "add", tempId: -2, name: "Bread" },
+      { kind: "check", id: -2, checked: true },
+    ]);
+  });
+});
+
+describe("newer", () => {
+  const a = { updatedAt: "2026-12-22T10:00:00.000Z" };
+  const b = { updatedAt: "2026-12-22T10:00:05.000Z" };
+  it("never goes back to an older copy", () => {
+    expect(newer(b, a)).toBe(b);
+    expect(newer(a, b)).toBe(b);
+    expect(newer(null, a)).toBe(a);
+  });
+});
+
+describe("readAnswer", () => {
+  it.each([
+    [200, { view: {} }, "saved"], [404, { error: "gone" }, "gone"], [400, { error: "bad" }, "refused"], [500, { error: "oops" }, "failing"],
+    [200, null, "retry"], [502, null, "retry"], [429, null, "retry"], [403, null, "retry"],
+  ])("%i -> %s", (status, body, r) => expect(readAnswer(status, body)).toBe(r));
 });

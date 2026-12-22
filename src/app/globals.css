@@ -9,9 +9,9 @@
   --color-chip: #efebe3;
   --color-tag: #ffd43b;
   /* Verdict colours: only ever used to mean good / about the same / skip. */
-  --color-good: #17803d;
+  --color-good: #14733a;
   --color-good-bg: #e2f2e7;
-  --color-mid: #9a6b12;
+  --color-mid: #85590a;
   --color-mid-bg: #fbf1dc;
   --color-bad: #b93a2b;
   --color-bad-bg: #fbe6e2;

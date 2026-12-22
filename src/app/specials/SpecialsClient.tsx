@@ -1,15 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { callAction } from "@/app/call-action";
 import { addToListAction } from "@/app/actions";
 import { refreshFlyersAction } from "@/app/settings/actions";
-import { BTN_SMALL } from "@/components/ui";
+import { BTN_SMALL, LINK_BUTTON } from "@/components/ui";
 
 export function AddButton({ name, onList }: { name: string; onList: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [added, setAdded] = useState(onList);
+  const [failed, setFailed] = useState(false);
   if (added) return <span className="text-[11px] font-semibold text-muted">✓ on list</span>;
   return (
     <button
@@ -18,7 +20,8 @@ export function AddButton({ name, onList }: { name: string; onList: boolean }) {
       disabled={pending}
       onClick={() =>
         start(async () => {
-          const r = await addToListAction(name);
+          const r = await callAction(() => addToListAction(name));
+          setFailed(!r.ok);
           if (r.ok) {
             setAdded(true);
             router.refresh();
@@ -26,7 +29,7 @@ export function AddButton({ name, onList }: { name: string; onList: boolean }) {
         })
       }
     >
-      + List
+      {failed ? "Not added. Retry" : "+ List"}
     </button>
   );
 }
@@ -62,6 +65,16 @@ export function SearchBox({ initial }: { initial: string }) {
   );
 }
 
+/** While flyers are being fetched, look again every few seconds. */
+export function WhileFetching() {
+  const router = useRouter();
+  useEffect(() => {
+    const t = setInterval(() => router.refresh(), 4000);
+    return () => clearInterval(t);
+  }, [router]);
+  return null;
+}
+
 export function RefreshButton() {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -71,12 +84,12 @@ export function RefreshButton() {
       {msg && <span className="text-[11px] text-muted">{msg}</span>}
       <button
         type="button"
-        className="text-[12px] font-semibold text-muted underline-offset-2 active:underline disabled:opacity-50"
+        className={LINK_BUTTON}
         disabled={pending}
         onClick={() =>
           start(async () => {
             setMsg(null);
-            const r = await refreshFlyersAction(true);
+            const r = await callAction(() => refreshFlyersAction(true));
             setMsg(r.ok ? `${r.data.items} items` : r.error);
             router.refresh();
           })

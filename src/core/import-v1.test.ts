@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertV1, storeKey, type V1Data } from "./import-v1";
+import { convertV1, type V1Data } from "./import-v1";
 
 // Shapes and values from the test env's v1 data.
 const data: V1Data = {
@@ -85,9 +85,5 @@ describe("convertV1", () => {
       stores: [],
     });
     expect(r.products.map((p) => p.category)).toEqual(["Bakery", "Dairy", "Meat", "Other"]);
-  });
-
-  it("normalizes store keys", () => {
-    expect(storeKey("  St. Jacobs   Market ")).toBe("st jacobs market");
   });
 });

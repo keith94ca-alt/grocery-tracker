@@ -61,6 +61,11 @@ export function guessCategory(name: string): Category {
   return "Other";
 }
 
+/** How a never-bought item is most likely priced: by weight at the meat counter and in produce. */
+export function kindForCategory(c: string): "mass" | "count" {
+  return ["Meat", "Seafood", "Produce", "Deli"].includes(c) ? "mass" : "count";
+}
+
 export function isCategory(s: string): s is Category {
   return (CATEGORIES as readonly string[]).includes(s);
 }

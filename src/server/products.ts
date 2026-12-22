@@ -1,5 +1,6 @@
 import "server-only";
-import { guessCategory, isCategory } from "@/core/categories";
+import { guessCategory, isCategory, kindForCategory } from "@/core/categories";
+import { cleanName, findByName } from "@/core/names";
 import type { Kind } from "@/core/units";
 import { db } from "./db";
 import { UserError } from "./errors";
@@ -9,22 +10,22 @@ type Client = typeof db | Tx;
 
 const KINDS: Kind[] = ["mass", "volume", "count"];
 
-export function cleanName(name: string): string {
-  return name.trim().replace(/\s+/g, " ");
+export async function findProductByName(name: string, client: Client = db, { loose = false } = {}) {
+  const hit = findByName(await client.product.findMany({ select: { id: true, name: true } }), name, { loose });
+  return hit ? client.product.findUnique({ where: { id: hit.id } }) : null;
 }
 
-export async function findProductByName(name: string, client: Client = db) {
-  const rows = await client.$queryRaw<{ id: number }[]>`SELECT id FROM Product WHERE lower(name) = lower(${cleanName(name)}) LIMIT 1`;
-  return rows[0] ? client.product.findUnique({ where: { id: Number(rows[0].id) } }) : null;
-}
+export const MAX_NAME = 100;
 
-/** Case-insensitive find, or create with a guessed category. */
+/** Find by name (any case, accents, singular or plural), or create with a guessed category. */
 export async function findOrCreateProduct(name: string, client: Client = db, kind?: Kind) {
   const clean = cleanName(name);
   if (!clean) throw new UserError("Item name is required");
-  const existing = await findProductByName(clean, client);
+  if (clean.length > MAX_NAME) throw new UserError("That name is too long");
+  const existing = await findProductByName(clean, client, { loose: true });
   if (existing) return existing;
-  return client.product.create({ data: { name: clean, category: guessCategory(clean), kind: kind ?? "count" } });
+  const category = guessCategory(clean);
+  return client.product.create({ data: { name: clean, category, kind: kind ?? kindForCategory(category) } });
 }
 
 export async function updateProduct(id: number, fields: { name?: string; category?: string; kind?: string }) {
@@ -32,6 +33,7 @@ export async function updateProduct(id: number, fields: { name?: string; categor
   if (fields.name !== undefined) {
     const clean = cleanName(fields.name);
     if (!clean) throw new UserError("Name can't be empty");
+    if (clean.length > MAX_NAME) throw new UserError("That name is too long");
     const other = await findProductByName(clean);
     if (other && other.id !== id) throw new UserError(`"${other.name}" already exists. Merge into it instead.`);
     data.name = clean;

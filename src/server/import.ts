@@ -1,6 +1,9 @@
 import "server-only";
 import { convertV1, type ImportReport } from "@/core/import-v1";
+import { cleanName, nameKey } from "@/core/names";
+import { saveAutoBackup } from "./auto-backup";
 import { db } from "./db";
+import { locked } from "./lock";
 import { findOrCreateProduct } from "./products";
 import { readV1 } from "./v1-source";
 
@@ -20,7 +23,8 @@ export async function importFromV1({ replace }: { replace: boolean }): Promise<I
   const v1 = await readV1();
   const converted = convertV1(v1);
 
-  await db.$transaction(async (tx) => {
+  if (replace && (await v2HasData())) await saveAutoBackup();
+  await locked(() => db.$transaction(async (tx) => {
     const existing = (await tx.product.count()) + (await tx.pricePaid.count()) + (await tx.listItem.count());
     if (existing > 0 && !replace) {
       throw new ImportBlockedError("v2 already has data. Import again with replace to overwrite it.");
@@ -37,15 +41,14 @@ export async function importFromV1({ replace }: { replace: boolean }): Promise<I
     const storeIdByName = new Map((await tx.store.findMany()).map((s) => [s.name, s.id]));
     const storeIdByKey = new Map(converted.stores.map((s) => [s.key, storeIdByName.get(s.name)!]));
 
-    // Product names are unique; v1 names that only differed by surrounding
-    // spaces collapse into one product.
+    // v1 names that only differed by case, accents or spaces become one product.
     const seen = new Set<string>();
-    const uniqueProducts = converted.products.filter((p) => !seen.has(p.name) && seen.add(p.name));
+    const uniqueProducts = converted.products.filter((p) => !seen.has(nameKey(p.name)) && seen.add(nameKey(p.name)));
     await tx.product.createMany({
-      data: uniqueProducts.map((p) => ({ name: p.name, category: p.category, kind: p.kind })),
+      data: uniqueProducts.map((p) => ({ name: cleanName(p.name), category: p.category, kind: p.kind })),
     });
-    const productIdByName = new Map((await tx.product.findMany()).map((p) => [p.name, p.id]));
-    const productIdByV1 = new Map(converted.products.map((p) => [p.v1Id, productIdByName.get(p.name)!]));
+    const productIdByName = new Map((await tx.product.findMany()).map((p) => [nameKey(p.name), p.id]));
+    const productIdByV1 = new Map(converted.products.map((p) => [p.v1Id, productIdByName.get(nameKey(p.name))!]));
 
     await tx.pricePaid.createMany({
       data: converted.prices.map((p) => ({
@@ -78,7 +81,7 @@ export async function importFromV1({ replace }: { replace: boolean }): Promise<I
       converted.report.products += created;
       converted.report.notes.push(`${created} list entr${created === 1 ? "y" : "ies"} had no item in v1 and became new items.`);
     }
-  });
+  }));
 
   return { ...converted.report, source: v1.source };
 }

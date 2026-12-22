@@ -1,38 +1,51 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { INPUT } from "@/components/ui";
+import { Empty, INPUT } from "@/components/ui";
+import { nameKey } from "@/core/names";
 
-/** Filters the server-rendered item rows by name without a round trip. */
-export default function ItemsFilter({ children }: { children: React.ReactNode }) {
-  const [q, setQ] = useState("");
+/** Filters the server-rendered item rows by name without a round trip. Kept in the URL, so Back brings it back. */
+export default function ItemsFilter({ names, children }: { names: string[]; children: React.ReactNode }) {
+  const [q, setQ] = useState(useSearchParams().get("q") ?? "");
   const ref = useRef<HTMLDivElement>(null);
+  const needle = nameKey(q);
   useEffect(() => {
     const root = ref.current;
     if (!root) return;
-    const needle = q.trim().toLowerCase();
     for (const section of root.querySelectorAll("section")) {
       let shown = 0;
       for (const row of section.querySelectorAll<HTMLElement>(".data-item")) {
-        const name = row.querySelector<HTMLElement>("[data-name]")?.dataset.name ?? "";
-        const hit = !needle || name.includes(needle);
+        const hit = !needle || (row.querySelector<HTMLElement>("[data-name]")?.dataset.name ?? "").includes(needle);
         row.style.display = hit ? "" : "none";
         if (hit) shown++;
       }
       section.style.display = shown ? "" : "none";
     }
-  }, [q]);
+  }, [needle, children]);
+  const typed = q.trim();
   return (
     <>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find an item…" aria-label="Find an item" className={`${INPUT} mb-2`} />
-      {q.trim() ? (
-        <Link href={`/specials?q=${encodeURIComponent(q.trim())}`} className="mb-4 block text-[13px] font-semibold text-ink underline underline-offset-2">
-          Search this week&apos;s flyers for &ldquo;{q.trim()}&rdquo; →
+      <input
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          const v = e.target.value.trim();
+          window.history.replaceState(null, "", v ? `/items?q=${encodeURIComponent(v)}` : "/items");
+        }}
+        placeholder="Find an item…"
+        aria-label="Find an item"
+        className={`${INPUT} mb-2`}
+      />
+      {typed ? (
+        <Link href={`/specials?q=${encodeURIComponent(typed)}`} className="mb-2 flex min-h-11 items-center text-[13px] font-semibold text-ink underline underline-offset-2">
+          Search this week&apos;s flyers for &ldquo;{typed}&rdquo; →
         </Link>
       ) : (
         <div className="mb-4" />
       )}
+      {needle && !names.some((n) => n.includes(needle)) && <Empty>None of your items match &ldquo;{typed}&rdquo;.</Empty>}
       <div ref={ref}>{children}</div>
     </>
   );

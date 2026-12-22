@@ -1,14 +1,15 @@
 import "server-only";
+import { cleanName, storeKey } from "@/core/names";
 import { db } from "./db";
 import { UserError } from "./errors";
-import { cleanName } from "./products";
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
 type Client = typeof db | Tx;
 
 export async function findStoreByName(name: string, client: Client = db) {
-  const rows = await client.$queryRaw<{ id: number }[]>`SELECT id FROM Store WHERE lower(name) = lower(${cleanName(name)}) LIMIT 1`;
-  return rows[0] ? client.store.findUnique({ where: { id: Number(rows[0].id) } }) : null;
+  const key = storeKey(name);
+  const hit = key ? (await client.store.findMany({ select: { id: true, name: true } })).find((s) => storeKey(s.name) === key) : undefined;
+  return hit ? client.store.findUnique({ where: { id: hit.id } }) : null;
 }
 
 export async function findOrCreateStore(name: string, client: Client = db) {

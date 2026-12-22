@@ -1,12 +1,12 @@
 import "server-only";
-import { type FlyerItem, toFlyerItem } from "@/core/flyer";
+import { FLYER_PARSER_VERSION, type FlyerItem, toFlyerItem } from "@/core/flyer";
 import { flyerWeekStart, isRunning } from "@/core/flyer-week";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { flyerKey } from "@/core/match";
 import { logoKey } from "@/core/store-icons";
 import { db } from "./db";
 import { mapLimit, searchFlipp } from "./flipp";
-import { getSettings } from "./settings";
+import { getSetting, getSettings, setSetting } from "./settings";
 
 const CONCURRENCY = 3;
 /** Failed searches are retried after this long. */
@@ -42,25 +42,28 @@ export interface RefreshResult {
   items: number;
 }
 
-// Refreshes run one after another; each skips searches already done this week.
-let chain: Promise<unknown> = Promise.resolve();
+// Shared by the whole process: pages, actions and the scheduler are separate bundles.
+const g = globalThis as unknown as { __flyers?: { chain: Promise<unknown>; waiting: number; lastCheck: number } };
+const state = (g.__flyers ??= { chain: Promise.resolve(), waiting: 0, lastCheck: 0 });
 
-/** Run the Flipp searches this week still needs (or all of them with `force`). */
+/** Is a flyer fetch running or waiting right now? */
+export const isFetching = () => state.waiting > 0;
+
+/** Run the Flipp searches this week still needs (or all of them with `force`). Refreshes run one after another. */
 export function ensureFlyerQueries(queries: string[], opts: { force?: boolean } = {}): Promise<RefreshResult> {
-  const run = chain.then(() => runQueries(queries, opts));
-  chain = run.catch(() => undefined);
+  state.waiting++;
+  const run = state.chain.then(() => runQueries(queries, opts)).finally(() => state.waiting--);
+  state.chain = run.catch(() => undefined);
   return run;
 }
-
-let lastCheck = 0;
 
 /**
  * Fire-and-forget: make sure this week's flyers are fetched for everything we
  * buy. Cheap to call often (checks at most every `minGapMs`).
  */
 export function maybeRefreshFlyers(minGapMs = 5 * 60 * 1000): void {
-  if (Date.now() - lastCheck < minGapMs) return;
-  lastCheck = Date.now();
+  if (Date.now() - state.lastCheck < minGapMs) return;
+  state.lastCheck = Date.now();
   refreshFlyers()
     .then((r) => {
       if (r.searched > 0) console.log(`[flyers] week ${r.weekStart}: ${r.searched} searches, ${r.items} items, ${r.failed} failed`);
@@ -126,6 +129,8 @@ export async function saveFlyerItems(weekId: number, parsed: FlyerItem[]) {
       pageUrl: f.pageUrl,
       merchantLogo: f.merchantLogo,
       regularCents: f.regularCents,
+      multiBuy: f.multiBuy,
+      readAt: new Date(),
     };
     await db.flyerItem.upsert({
       where: { weekId_flippId: { weekId, flippId: String(f.flippId) } },
@@ -157,7 +162,17 @@ export async function getStoreLogos(): Promise<Record<string, string>> {
 }
 
 export async function refreshFlyers(opts: { force?: boolean } = {}) {
-  return ensureFlyerQueries(await wantedQueries(), opts);
+  const queries = await wantedQueries();
+  if (queries.length === 0 || (await getSetting("flyerParser")) === String(FLYER_PARSER_VERSION)) return ensureFlyerQueries(queries, opts);
+  // The way flyers are read has changed: fetch this week again and drop what the old rules stored.
+  const week = await currentWeek();
+  const started = new Date();
+  const r = await ensureFlyerQueries(queries, { force: true });
+  if (r.failed === 0) {
+    await db.flyerItem.deleteMany({ where: { weekId: week.id, OR: [{ readAt: null }, { readAt: { lt: started } }] } });
+    await setSetting("flyerParser", String(FLYER_PARSER_VERSION));
+  }
+  return r;
 }
 
 /** This week's flyer items that are still valid, from included stores. */
@@ -187,6 +202,7 @@ export async function flyerStatus() {
     failedSearches: queries.filter((q) => !q.ok).length,
     items: items.length,
     lastFetched: queries[0]?.fetchedAt ?? null,
+    fetching: isFetching(),
     merchants,
     included: [...includedFlyerStores(merchants, settings.flyerStores)].sort(),
   };

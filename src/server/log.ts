@@ -1,12 +1,13 @@
 import "server-only";
 import { isIsoDate, localDate } from "@/core/dates";
-import { type EntryForm, type EntryMode, type PerUnit, formFromInput } from "@/core/price-entry";
+import { findByName, storeKey } from "@/core/names";
+import { type EntryForm, type EntryMode, MAX_PRICE_CENTS, type PerUnit, formFromInput, parseAmount, parseMoney } from "@/core/price-entry";
 import { findLogo } from "@/core/store-icons";
-import { type UnitCode, isUnitCode } from "@/core/units";
+import { type UnitCode, isUnitCode, kindOf } from "@/core/units";
 import type { Baseline } from "@/core/verdict";
 import { db } from "./db";
 import { getStoreLogos } from "./flyers";
-import { priceProducts } from "./pricing";
+import { type SpecialView, priceProducts } from "./pricing";
 import type { AppSettings } from "./settings";
 import { storesByRecentUse } from "./stores";
 
@@ -29,6 +30,12 @@ export interface LogInitial {
   listItemId: number | null;
   /** where the prefilled price came from, shown above the form */
   hint: string | null;
+  /** size of one item, when it came from Check a price */
+  size: { amount: string; unit: UnitCode } | null;
+  /** this week's good special at a different store than the receipt being logged */
+  offer: { storeName: string; priceText: string; form: EntryForm } | null;
+  /** asked to edit a price that's gone */
+  missing: boolean;
 }
 
 export interface ReceiptState {
@@ -49,24 +56,34 @@ export interface LogParams {
   date?: string;
   /** numbers handed over from Check a price */
   check?: Partial<EntryForm>;
+  size?: LogInitial["size"];
 }
 
 const MODES: EntryMode[] = ["total", "per", "each", "multi"];
 const PERS: PerUnit[] = ["kg", "lb", "100g", "L", "100mL"];
 
-/** Only well-formed values from the URL make it into the form. */
+/** Only values the form itself would accept make it from the URL into the form. */
 export function cleanCheck(raw: Record<string, string | undefined>): Partial<EntryForm> | undefined {
-  if (!raw.price || !/^\d{1,5}([.,]\d{1,2})?$/.test(raw.price)) return undefined;
+  const cents = parseMoney(raw.price?.slice(0, 20) ?? "");
+  if (cents === null || cents > MAX_PRICE_CENTS) return undefined;
   const mode = MODES.includes(raw.mode as EntryMode) ? (raw.mode as EntryMode) : undefined;
   if (!mode) return undefined;
+  const amountUnit = raw.unit && isUnitCode(raw.unit) ? raw.unit : undefined;
+  const readable = (v: string | undefined, unit?: UnitCode) => (v && v.length <= 20 && parseAmount(v, unit) !== null ? v : undefined);
   return {
     mode,
-    price: raw.price,
+    price: (cents / 100).toFixed(2),
     perUnit: PERS.includes(raw.per as PerUnit) ? (raw.per as PerUnit) : undefined,
-    amount: raw.amount && /^\d{1,5}([.,]\d{1,3})?$/.test(raw.amount) ? raw.amount : undefined,
-    amountUnit: raw.unit && isUnitCode(raw.unit) ? raw.unit : undefined,
-    count: raw.count && /^\d{1,3}$/.test(raw.count) ? raw.count : undefined,
+    amount: readable(raw.amount, amountUnit),
+    amountUnit,
+    count: readable(raw.count, "each"),
   };
+}
+
+/** The size of one item, handed over from Check a price. */
+export function cleanSize(size: string | undefined, unit: string | undefined): LogInitial["size"] {
+  if (!size || size.length > 20 || !unit || !isUnitCode(unit) || kindOf(unit) === "count") return null;
+  return parseAmount(size, unit) === null ? null : { amount: size, unit };
 }
 
 export async function getLogContext(settings: AppSettings, params: LogParams) {
@@ -85,7 +102,7 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
   }
   const today = localDate();
   const carriedDate = params.date && isIsoDate(params.date) && params.date <= today ? params.date : today;
-  const carriedStore = params.store ? stores.find((s) => s.name.toLowerCase() === params.store!.trim().toLowerCase())?.name : undefined;
+  const carriedStore = params.store ? stores.find((s) => storeKey(s.name) === storeKey(params.store!))?.name : undefined;
 
   let initial: LogInitial = {
     editId: null,
@@ -97,6 +114,9 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
     note: "",
     listItemId: null,
     hint: null,
+    size: params.size ?? null,
+    offer: null,
+    missing: false,
   };
 
   let receipt: ReceiptState | null = null;
@@ -124,15 +144,18 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
         note: price.note ?? "",
         listItemId: null,
         hint: null,
+        size: null,
+        offer: null,
+        missing: false,
       };
-    }
+    } else initial.missing = true;
     return { products, stores, initial, receipt, done: false as const };
   }
 
   if (params.product) initial.productName = byId.get(params.product)?.name ?? "";
   if (!initial.productName && params.name) {
     const typed = params.name.trim().replace(/\s+/g, " ").slice(0, 80);
-    initial.productName = products.find((p) => p.name.toLowerCase() === typed.toLowerCase())?.name ?? typed;
+    initial.productName = findByName(products, typed, { loose: true })?.name ?? typed;
   }
   if (listItem) {
     initial.listItemId = listItem.id;
@@ -157,13 +180,20 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
   if (params.check) {
     initial.form = { ...initial.form, ...Object.fromEntries(Object.entries(params.check).filter(([, v]) => v !== undefined)) };
   } else if (listItem && productId) {
-    // Bought off the list: most likely at this week's good special, at that price.
-    const special = (await priceProducts([productId], settings)).get(productId)?.best;
-    if (special && special.judgement.verdict === "good") {
-      initial.storeName = stores.find((s) => s.name.toLowerCase() === special.storeName.toLowerCase())?.name ?? special.storeName;
+    // Bought off the list: most likely at this week's good special, at that
+    // price. But a receipt is from ONE store: once it's known, only that
+    // store's special is filled in, and another store's is just offered.
+    const pricing = (await priceProducts([productId], settings)).get(productId);
+    const good = (pricing?.specials ?? []).filter((s) => !s.bulk && s.judgement.verdict === "good");
+    const ourName = (s: SpecialView) => stores.find((x) => storeKey(x.name) === storeKey(s.storeName))?.name ?? s.storeName;
+    const special = carriedStore ? good.find((s) => ourName(s) === carriedStore) : good[0];
+    if (special) {
+      initial.storeName = ourName(special);
       initial.form = { ...initial.form, ...formFromInput(special.input) };
       initial.isSale = true;
       initial.hint = `Filled in from this week's ${special.storeName} flyer (${special.priceText}). Change it if you paid something else or bought it elsewhere.`;
+    } else if (good[0]) {
+      initial.offer = { storeName: ourName(good[0]), priceText: good[0].priceText, form: { ...initial.form, ...formFromInput(good[0].input) } };
     }
   }
   return { products, stores, initial, receipt, done: false as const };

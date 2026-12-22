@@ -49,3 +49,17 @@ describe("compareItems", () => {
     expect(dominantKind([])).toBeNull();
   });
 });
+
+describe("packs of unknown size", () => {
+  const each = (storeName: string, c: number) => ({ storeName, price: { kind: "count" as const, centsPerCanonical: c }, sizeKnown: false });
+  const perKg = { storeName: "Longos", price: { kind: "mass" as const, centsPerCanonical: 2643 }, sizeKnown: true };
+  it("can't be 'cheapest' when a flyer states a real unit price", () => {
+    const c = compareItems([each("Superstore", 1000), each("Superstore", 1700), perKg])!;
+    expect(c.kind).toBe("mass");
+    expect(c.rows.map((r) => r.storeName)).toEqual(["Longos"]);
+    expect(c.notComparable).toHaveLength(2);
+  });
+  it("are still listed per item when that's all there is", () => {
+    expect(compareItems([each("A", 1000), each("B", 900)])!.rows.map((r) => r.storeName)).toEqual(["B", "A"]);
+  });
+});

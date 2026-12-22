@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BTN, Empty, PageHeader } from "@/components/ui";
-import { cleanCheck, getLogContext } from "@/server/log";
+import { cleanCheck, cleanSize, getLogContext } from "@/server/log";
 import { getSettings } from "@/server/settings";
 import LogForm from "./LogForm";
 
@@ -27,6 +27,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
     store: one("store"),
     date: one("date"),
     check: cleanCheck({ price: one("price"), mode: one("mode"), per: one("per"), amount: one("amount"), unit: one("unit"), count: one("count") }),
+    size: cleanSize(one("size"), one("sizeUnit")),
   });
 
   if (ctx.done) {
@@ -36,6 +37,18 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
         <Empty>Nothing left to log. Everything you ticked off has a price.</Empty>
         <Link href="/" className={`${BTN} mt-4 w-full`}>
           Back to the list
+        </Link>
+      </>
+    );
+  }
+
+  if (ctx.initial.missing) {
+    return (
+      <>
+        <PageHeader eyebrow="Fix a price" title="That price is gone" />
+        <Empty>It was deleted, maybe on the other phone.</Empty>
+        <Link href="/items" className={`${BTN} mt-4 w-full`}>
+          Back to items
         </Link>
       </>
     );

@@ -15,6 +15,12 @@ describe("matchesProduct", () => {
     ["Maple Leaf Prime Raised Without Antibiotics Boneless Skinless Chicken Breasts or Thighs", "Chicken Thighs"],
     ["Maple Leaf Prime Raised Without Antibiotics Boneless Skinless Chicken Breasts or Thighs", "Chicken Breast"],
     ["8 Acres Grass Fed & Grass Finished Extra Lean Ground Beef", "Lean Ground Beef"],
+    ["Dempster's Tortillas 272-340 g or Tia Rosa 275-384 g", "Tortilla"],
+    ["Gay Lea Butter Salted or Unsalted 454 g", "Salted Butter"],
+    ["OCEAN SPRAY SPARKLING CRANBERRY JUICE, 6X340 ML", "cranberry juice"],
+    ["TOSTITOS TORTILLA CHIPS, 215-295 G", "tortilla chips"],
+    ["Kraft Peanut Butter 1 kg", "peanut butter"],
+    ["Coca-Cola, Canada Dry or Pepsi Soft Drinks 2 L", "pepsi"],
   ])("%s matches %s", (flyer, product) => {
     expect(matchesProduct(flyer, product)).toBe(true);
   });
@@ -26,6 +32,12 @@ describe("matchesProduct", () => {
     // Every word is there, but not as the product
     ["PC CHOCOLATE SALTED Caramels (158g), WONDERFUL COPENHAGEN BUTTER COOKIES TIN (454g) or TOFFIFEE HOLIDAY BOX", "Salted Butter"],
     ["PC® TOO GOOD TO BE WINGS® OR CHICKEN BITES, 700-800 G", "Chicken Wings"],
+    ["LAY'S POTATO CHIPS, 200-235 G OR TOSTITOS TORTILLA CHIPS, 215-295 G", "Tortilla"],
+    ["DORITOS OR TORTILLAS CHIPS", "Tortilla"],
+    ["Sainsbury's All Butter or Salted Caramel Fudge 125 g", "Salted Butter"],
+    ["Kraft Peanut Butter 1 kg", "Butter"],
+    ["Chapman's Ice Cream 2 L", "Cream"],
+    ["Campbell's Tomato Soup 284 mL", "Tomatoes"],
   ])("%s does not match %s", (flyer, product) => {
     expect(matchesProduct(flyer, product)).toBe(false);
   });

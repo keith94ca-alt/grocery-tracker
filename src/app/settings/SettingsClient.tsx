@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { BTN_SMALL, INPUT, Note, StoreIcon } from "@/components/ui";
+import { callAction } from "@/app/call-action";
+import { parseBackup } from "@/core/backup";
 import type { ActionResult } from "@/core/action-result";
 import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction, setStoreLocalAction } from "./actions";
 
@@ -13,7 +15,7 @@ function useAction() {
   const run = (fn: () => Promise<ActionResult<unknown>>, after?: () => void) =>
     start(async () => {
       setError(null);
-      const r = await fn();
+      const r = await callAction(fn);
       if (!r.ok) setError(r.error);
       else {
         after?.();
@@ -84,7 +86,7 @@ export function FlyerStores({
         ))}
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className={`${BTN_SMALL} bg-ink text-white`} disabled={pending} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
+        <button type="button" className={`${BTN_SMALL} bg-ink text-white`} disabled={pending || chosen.size === 0} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
           Save stores
         </button>
         {custom && (
@@ -93,6 +95,7 @@ export function FlyerStores({
           </button>
         )}
       </div>
+      {chosen.size === 0 && <p className="mt-1 text-[12px] text-muted">Pick at least one store.</p>}
       {error && <p className="mt-1 text-[12px] text-bad">{error}</p>}
     </details>
   );
@@ -184,32 +187,57 @@ export function StoreEditor({
   );
 }
 
-export function RestorePanel() {
+interface Counts {
+  products: number;
+  prices: number;
+  stores: number;
+  listItems: number;
+}
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const describe = (c: Counts) => `${count(c.products, "item")}, ${count(c.prices, "price")}, ${count(c.stores, "store")} and ${count(c.listItems, "list entry", "list entries")}`;
+
+export function RestorePanel({ now, last }: { now: Counts; last: (Counts & { when: string }) | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
 
-  async function restore(file: File) {
-    if (!confirm(`Replace ALL items, prices, stores and the list with the backup "${file.name}"?`)) return;
+  async function send(url: string, body: string) {
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch("/api/backup/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: await file.text() });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? `Restore failed (${res.status})`);
-      setMsg({ tone: "good", text: `Restored ${body.products} items, ${body.prices} prices, ${body.stores} stores and ${body.listItems} list items.` });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
+      const answer = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(answer.error ?? `That didn't work (${res.status}). Nothing was changed.`);
+      setMsg({ tone: "good", text: `Now holding ${describe(answer)}.` });
       router.refresh();
     } catch (e) {
-      setMsg({ tone: "bad", text: e instanceof Error ? e.message : String(e) });
+      setMsg({ tone: "bad", text: e instanceof TypeError ? "No signal. Try again in a moment." : e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy(false);
     }
   }
 
+  async function restore(file: File) {
+    setMsg(null);
+    const text = await file.text();
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      // not JSON: parseBackup says so
+    }
+    const parsed = parseBackup(raw);
+    if (!parsed.ok) return setMsg({ tone: "bad", text: parsed.error });
+    const b = parsed.backup;
+    const then = { products: b.products.length, prices: b.prices.length, stores: b.stores.length, listItems: b.listItems.length };
+    if (!confirm(`Replace what's here now (${describe(now)}) with "${file.name}" (${describe(then)})? A safety copy is kept.`)) return;
+    await send("/api/backup/restore", text);
+  }
+
   return (
     <div className="space-y-2 px-4 py-3">
-      <label className={`block text-center text-[13px] font-semibold text-muted ${busy ? "opacity-50" : "cursor-pointer underline-offset-2 active:underline"}`}>
-        {busy ? "Restoring…" : "Restore from a backup file…"}
+      <label className={`flex h-11 items-center justify-center text-[13px] font-semibold text-muted ${busy ? "opacity-50" : "cursor-pointer underline-offset-2 active:underline"}`}>
+        {busy ? "Working…" : "Restore from a backup file…"}
         <input
           type="file"
           accept="application/json,.json"
@@ -222,6 +250,18 @@ export function RestorePanel() {
           }}
         />
       </label>
+      {last && (
+        <button
+          type="button"
+          disabled={busy}
+          className="min-h-11 w-full text-center text-[12px] text-muted disabled:opacity-50"
+          onClick={() => {
+            if (confirm(`Put back what was here before the last restore or import (${describe(last)})?`)) void send("/api/backup/undo", "{}");
+          }}
+        >
+          Safety copy from {last.when}: {describe(last)}. <b className="font-semibold underline underline-offset-2">Put it back</b>
+        </button>
+      )}
       {msg && <Note tone={msg.tone}>{msg.text}</Note>}
     </div>
   );

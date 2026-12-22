@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { Card, Chevron, Empty, HistoryTag, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { Card, Chevron, Empty, HistoryTag, LINK_BUTTON, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { guessCategory } from "@/core/categories";
 import { type Ranked, nextStore } from "@/core/compare";
 import { formatDate } from "@/core/dates";
+import { packLabel } from "@/core/flyer";
 import type { UnitPreference } from "@/core/prices";
 import type { Kind } from "@/core/units";
 import { type VerdictSettings, judge } from "@/core/verdict";
@@ -11,7 +12,7 @@ import { type FlyerSearch, type FlyerSearchResult, searchFlyers } from "@/server
 import { getSettings } from "@/server/settings";
 import { type SpecialsRow, getSpecialsView } from "@/server/specials";
 import PriceCheck, { ALL_CHIPS } from "../items/[id]/PriceCheck";
-import { AddButton, RefreshButton, SearchBox } from "./SpecialsClient";
+import { AddButton, RefreshButton, SearchBox, WhileFetching } from "./SpecialsClient";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -44,9 +45,22 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
         {status.failedSearches > 0 && ` ${status.failedSearches} searches failed and will be retried.`}
       </p>
 
+      {status.fetching && (
+        <div className="mb-4">
+          <WhileFetching />
+          <Note>Fetching this week&apos;s flyers… they show up here as they come in.</Note>
+        </div>
+      )}
+
       <Section title={`Cheaper than usual · ${good.length}`} aside={<RefreshButton />}>
         {good.length === 0 ? (
-          <Empty>{status.searches === 0 ? "Fetching this week's flyers… check back in a minute." : "Nothing you buy is cheaper than usual this week."}</Empty>
+          <Empty>
+            {status.included.length === 0 && status.items > 0
+              ? "No flyer stores are selected. Pick some in Settings."
+              : status.fetching || status.searches === 0
+                ? "Nothing yet. This week's flyers are still being fetched."
+                : "Nothing you buy is cheaper than usual this week."}
+          </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-3">
             {good.map((r) => (
@@ -197,7 +211,7 @@ function Compare({
     <Section
       title={c.storeCount === 1 ? `Only at ${top.storeName} this week` : `Cheapest first · ${c.storeCount} stores`}
       aside={
-        <Link href="/specials" className="text-[12px] font-semibold text-muted underline-offset-2 active:underline">
+        <Link href="/specials" className={LINK_BUTTON}>
           Clear
         </Link>
       }
@@ -253,7 +267,8 @@ function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; f
           <UnitPrice price={r.price} pref={pref} />
         </p>
         <p className="line-clamp-2 text-[12px] leading-snug text-muted">
-          <span className="font-semibold text-ink">{it.priceText}</span> · {it.name}
+          <span className="font-semibold text-ink">{it.priceText}</span>
+          {it.pack && ` for ${it.pack}`} · {it.name}
         </p>
         {it.regularCents && (
           <p className="text-[12px]">
@@ -332,7 +347,10 @@ function DealCard({ row, pref }: { row: SpecialsRow; pref: UnitPreference }) {
           <StoreIcon name={best.storeName} logo={best.storeLogo} size="sm" />
           <span className="truncate">{best.storeName}</span>
         </p>
-        <p className="mt-1.5 truncate text-[13px] font-semibold">{best.priceText}</p>
+        <p className="mt-1.5 truncate text-[13px] font-semibold">
+          {best.priceText}
+          {packLabel(best.input, best.multiBuy) && <span className="font-normal text-muted"> · {packLabel(best.input, best.multiBuy)}</span>}
+        </p>
         <p className="truncate text-[12px]">
           <UnitPrice price={best.price} pref={pref} />
         </p>

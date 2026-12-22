@@ -1,5 +1,6 @@
 import "server-only";
 import { type HistoryNote, type PastBest, historyNote } from "@/core/flyer-history";
+import { isBulkPack } from "@/core/flyer";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { matchesProduct } from "@/core/match";
 import { type NormalizedPrice, type PackSize, toKind } from "@/core/prices";
@@ -53,7 +54,9 @@ export async function getFlyerHistory(productIds: number[] | null, settings: App
   const byProduct = new Map<number, WeekBest[]>();
   for (const w of weeks) {
     const included = includedFlyerStores([...new Set(w.items.map((i) => i.storeName))], settings.flyerStores);
-    const items = w.items.filter((i) => included.has(i.storeName));
+    const items = w.items.filter(
+      (i) => included.has(i.storeName) && isUnitCode(i.unit) && !isBulkPack({ priceCents: i.priceCents, quantity: i.quantity, unit: i.unit }, i.multiBuy),
+    );
     for (const p of products) {
       let best: WeekBest | null = null;
       for (const item of items) {

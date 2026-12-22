@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { localDate } from "@/core/dates";
-import { exportBackup } from "@/server/backup";
+import { exportBackup } from "@/server/backup-export";
 
 export async function GET() {
   const backup = await exportBackup();

@@ -1,6 +1,7 @@
 import { AwayTag, Card, Chevron, DealPhoto, Empty, PageHeader, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder } from "@/core/categories";
 import { formatDate } from "@/core/dates";
+import { nameKey } from "@/core/names";
 import { getProductSummaries } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import ItemsFilter from "./ItemsFilter";
@@ -19,13 +20,13 @@ export default async function ItemsPage() {
       {products.length === 0 ? (
         <Empty>No items yet. Add one to the list or log a price.</Empty>
       ) : (
-        <ItemsFilter>
+        <ItemsFilter names={products.map((p) => nameKey(p.name))}>
           {categories.map((cat) => (
             <Section key={cat} title={cat}>
               <Card>
                 {byCategory.get(cat)!.map((p) => (
                   <Row key={p.productId} href={`/items/${p.productId}`} className="data-item">
-                    <div className="min-w-0 flex-1" data-name={p.name.toLowerCase()}>
+                    <div className="min-w-0 flex-1" data-name={nameKey(p.name)}>
                       <p className="truncate font-semibold">{p.name}</p>
                       {p.baseline ? (
                         <p className="truncate text-[12px] text-muted">

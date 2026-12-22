@@ -56,6 +56,8 @@ model PricePaid {
   paidOn            String
   note              String?
   createdAt         DateTime @default(now())
+  /// made by the phone per log form, so retrying after a lost reply can't save it twice
+  clientKey         String?  @unique
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Restrict)
@@ -154,6 +156,10 @@ model FlyerItem {
   merchantLogo      String?
   /// the flyer's "reg" price, in the same terms as priceCents
   regularCents      Int?
+  /// packages the price is for: 2 for "2/$7"
+  multiBuy          Int       @default(1)
+  /// when it was last fetched and parsed
+  readAt            DateTime?
   week              FlyerWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
 
   @@unique([weekId, flippId])

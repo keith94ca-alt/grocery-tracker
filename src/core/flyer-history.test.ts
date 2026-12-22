@@ -16,6 +16,10 @@ describe("historyNote", () => {
   it("otherwise names the lower earlier price", () => {
     expect(historyNote(kg(990), past, "2026-12-10")).toEqual({ kind: "wasLower", than: past[1] });
   });
+  it("doesn't call it the lowest after only a week or two of flyers", () => {
+    expect(historyNote(kg(860), past.slice(2), "2026-12-10")).toBeNull();
+    expect(historyNote(kg(990), past.slice(1, 2), "2026-12-10")).toMatchObject({ kind: "wasLower" });
+  });
   it("needs an earlier week priced the same way", () => {
     expect(historyNote(kg(990), [], "2026-12-10")).toBeNull();
     expect(historyNote({ kind: "count", centsPerCanonical: 500 }, past, "2026-12-10")).toBeNull();

@@ -37,6 +37,8 @@ export async function setPostalCodeAction(postal: string): Promise<ActionResult>
     const code = normalizePostalCode(String(postal ?? ""));
     if (!code) throw new UserError("That isn't a Canadian postal code (e.g. L7L 7J5)");
     await setSetting("postalCode", code);
+    // Don't wait for it: the pages show that it's running.
+    refreshFlyers().catch((e) => console.warn("[flyers]", String(e)));
     refreshAll();
     return undefined;
   });
@@ -45,6 +47,7 @@ export async function setPostalCodeAction(postal: string): Promise<ActionResult>
 export async function setFlyerStoresAction(stores: string[] | null): Promise<ActionResult> {
   return attempt(async () => {
     const clean = stores === null ? null : stores.filter((s) => typeof s === "string").map((s) => s.slice(0, 120));
+    if (clean?.length === 0) throw new UserError("Pick at least one store");
     await setSetting("flyerStores", clean === null ? null : JSON.stringify(clean));
     refreshAll();
     return undefined;

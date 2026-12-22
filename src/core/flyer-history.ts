@@ -17,6 +17,8 @@ export type HistoryNote =
 
 /** Within this much of the lowest still counts as "the lowest" (rounding, 1 cent/lb differences). */
 const TOLERANCE = 0.02;
+/** "Lowest in N weeks" means nothing after one or two flyers. */
+const MIN_WEEKS = 4;
 
 function weeksBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / (7 * 86_400_000));
@@ -34,7 +36,8 @@ export function historyNote(current: NormalizedPrice | null, past: PastBest[], c
   const lowest = comparable.reduce((a, b) => (b.price.centsPerCanonical < a.price.centsPerCanonical ? b : a));
   if (current.centsPerCanonical <= lowest.price.centsPerCanonical * (1 + TOLERANCE)) {
     const earliest = comparable.reduce((a, b) => (b.weekStart < a.weekStart ? b : a)).weekStart;
-    return { kind: "lowest", weeks: weeksBetween(earliest, currentWeek) + 1 };
+    const weeks = weeksBetween(earliest, currentWeek) + 1;
+    return weeks >= MIN_WEEKS && comparable.length >= MIN_WEEKS - 1 ? { kind: "lowest", weeks } : null;
   }
   return { kind: "wasLower", than: lowest };
 }

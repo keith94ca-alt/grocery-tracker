@@ -1,19 +1,20 @@
 import { AwayTag, Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
 import { formatDate } from "@/core/dates";
 import { findLogo } from "@/core/store-icons";
+import { latestAutoBackup } from "@/server/auto-backup";
 import { flyerStatus, getStoreLogos } from "@/server/flyers";
 import { getCounts, getStores } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { setUnitPreference, setVerdictSettings } from "./actions";
 import { FlyerStores, PostalCodeForm, RestorePanel, StoreEditor } from "./SettingsClient";
 import ImportPanel from "./ImportPanel";
-import { RefreshButton } from "../specials/SpecialsClient";
+import { RefreshButton, WhileFetching } from "../specials/SpecialsClient";
 
 const WINDOWS = [3, 6, 12, 24];
 const BANDS = [0.03, 0.05, 0.1];
 
 export default async function SettingsPage() {
-  const [settings, stores, counts, flyers, logos] = await Promise.all([getSettings(), getStores(), getCounts(), flyerStatus(), getStoreLogos()]);
+  const [settings, stores, counts, flyers, logos, safety] = await Promise.all([getSettings(), getStores(), getCounts(), flyerStatus(), getStoreLogos(), latestAutoBackup()]);
   const hasData = counts.products + counts.prices + counts.listItems > 0;
 
   return (
@@ -83,8 +84,15 @@ export default async function SettingsPage() {
             {flyers.lastFetched && ` Last fetched ${new Date(flyers.lastFetched).toLocaleString("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "numeric", minute: "2-digit" })}.`}{" "}
             New flyers are fetched automatically on Thursday morning.
           </p>
+          {flyers.fetching && (
+            <p className="text-[13px] font-semibold">
+              <WhileFetching />
+              Fetching flyers for {flyers.postalCode.slice(0, 3)} {flyers.postalCode.slice(3)}…
+            </p>
+          )}
           <PostalCodeForm current={settings.postalCode} />
           <FlyerStores
+            key={flyers.included.join("|")}
             merchants={flyers.merchants.map((m) => ({ name: m, logo: findLogo(logos, m) }))}
             included={flyers.included}
             custom={settings.flyerStores !== null}
@@ -129,7 +137,18 @@ export default async function SettingsPage() {
               Prices as CSV
             </a>
           </div>
-          <RestorePanel />
+          <RestorePanel
+            now={counts}
+            last={
+              safety && {
+                when: safety.savedAt.toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
+                products: safety.backup.products.length,
+                prices: safety.backup.prices.length,
+                stores: safety.backup.stores.length,
+                listItems: safety.backup.listItems.length,
+              }
+            }
+          />
         </Card>
       </Section>
 

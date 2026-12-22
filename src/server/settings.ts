@@ -13,7 +13,7 @@ export interface AppSettings {
 
 export const DEFAULT_POSTAL_CODE = (process.env.FLIPP_POSTAL_CODE || "L7L7J5").toUpperCase().replace(/\s+/g, "");
 
-type Key = "unitPref" | "windowMonths" | "sameBand" | "postalCode" | "flyerStores";
+type Key = "unitPref" | "windowMonths" | "sameBand" | "postalCode" | "flyerStores" | "flyerParser";
 
 export async function getSettings(): Promise<AppSettings> {
   const rows = await db.setting.findMany();
@@ -38,6 +38,10 @@ export async function getSettings(): Promise<AppSettings> {
   };
 }
 
+export async function getSetting(key: Key): Promise<string | null> {
+  return (await db.setting.findUnique({ where: { key } }))?.value ?? null;
+}
+
 export async function setSetting(key: Key, value: string | null): Promise<void> {
   if (value === null) {
     await db.setting.deleteMany({ where: { key } });
@@ -49,5 +53,6 @@ export async function setSetting(key: Key, value: string | null): Promise<void> 
 /** Canadian postal code "L7L 7J5" -> "L7L7J5", or null if it isn't one. */
 export function normalizePostalCode(s: string): string | null {
   const t = s.toUpperCase().replace(/\s+/g, "");
-  return /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(t) ? t : null;
+  // Letters Canada Post never uses (and W and Z never come first)
+  return /^[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z]\d[ABCEGHJ-NPRSTV-Z]\d$/.test(t) ? t : null;
 }

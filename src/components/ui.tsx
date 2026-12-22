@@ -200,6 +200,9 @@ export const BTN_SECONDARY =
   "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-4 text-sm font-semibold text-ink active:bg-chip disabled:opacity-50";
 export const BTN_SMALL =
   "inline-flex h-8 items-center justify-center rounded-full bg-chip px-3 text-[12px] font-semibold text-ink active:opacity-70 disabled:opacity-50";
+/** A small text button with a finger-sized tap area that doesn't push the layout around. */
+export const LINK_BUTTON =
+  "-my-3 -mr-2 inline-flex h-11 items-center px-2 text-[12px] font-semibold text-muted underline-offset-2 active:underline disabled:opacity-50";
 export const INPUT =
   "h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink";
 export const LABEL = "mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted";

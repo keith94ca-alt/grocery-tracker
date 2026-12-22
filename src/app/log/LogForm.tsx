@@ -3,10 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/actions";
+import { callAction } from "@/app/call-action";
 import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate } from "@/core/dates";
-import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { findByName, nameKey, storeKey } from "@/core/names";
 import { formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
+import { unusualPrice } from "@/core/sanity";
 import type { UnitCode } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
 import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
@@ -37,6 +40,8 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
   );
 }
 
+const newKey = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
 export default function LogForm({
   products,
   stores,
@@ -61,18 +66,22 @@ export default function LogForm({
   const [isSale, setIsSale] = useState(initial.isSale);
   const [paidOn, setPaidOn] = useState(initial.paidOn);
   const [note, setNote] = useState(initial.note);
-  const [packAmount, setPackAmount] = useState("");
-  const [packUnit, setPackUnit] = useState<UnitCode>("g");
+  const [packAmount, setPackAmount] = useState(initial.size?.amount ?? "");
+  const [packUnit, setPackUnit] = useState<UnitCode>(initial.size?.unit ?? "g");
+  // Saving again after a lost reply must correct the same price, not add a second one.
+  const [clientKey] = useState(newKey);
+  /** the odd-looking price we've already asked about */
+  const [asked, setAsked] = useState<string | null>(null);
   const [rememberSize, setRememberSize] = useState(false);
 
-  const product = products.find((p) => p.name.toLowerCase() === productName.trim().toLowerCase());
-  const store = stores.find((s) => s.name.toLowerCase() === storeName.trim().toLowerCase());
-  const storePack = product?.packs[storeName.trim().toLowerCase()];
+  const product = findByName(products, productName, { loose: true });
+  const store = stores.find((s) => storeKey(s.name) === storeKey(storeName));
+  const storePack = product?.packs[store?.name.toLowerCase() ?? ""];
 
   // Prefill a remembered size when the item or store changes (only into empty fields).
   const prefill = (pName: string, sName: string) => {
-    const p = products.find((x) => x.name.toLowerCase() === pName.trim().toLowerCase());
-    const pack = p?.packs[sName.trim().toLowerCase()];
+    const p = findByName(products, pName, { loose: true });
+    const pack = p?.packs[stores.find((s) => storeKey(s.name) === storeKey(sName))?.name.toLowerCase() ?? ""];
     if (!pack) return;
     if (!packAmount) {
       setPackAmount(String(pack.quantity));
@@ -83,17 +92,25 @@ export default function LogForm({
 
   const set = (patch: Partial<EntryForm>) => setForm((f) => ({ ...f, ...patch }));
   const built = buildPriceInput(form);
-  const pack = form.mode === "each" && parseAmount(packAmount) ? { quantity: parseAmount(packAmount)!, unit: packUnit } : storePack ?? null;
+  const size = form.mode === "each" ? parseOptionalSize(packAmount, packUnit) : null;
+  const pack = (size?.ok && size.size) || storePack || null;
   const preview = built.ok ? normalize(built.input) : null;
   const verdict = preview && product ? judge(preview, product.baseline, verdictSettings, pack) : null;
+  const question = built.ok && preview ? unusualPrice(built.input, preview, product?.baseline ?? null, pack) : null;
+  const askNow = question !== null && asked === question;
   // Local stores first (most recent first), then out-of-town ones.
   const recentStores = [...stores.filter((s) => s.local), ...stores.filter((s) => !s.local)].slice(0, 6);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (size && !size.ok) return setError(size.error);
+    if (question && !askNow) {
+      setError(null);
+      return setAsked(question);
+    }
     start(async () => {
       setError(null);
-      const r = await savePriceAction({
+      const r = await callAction(() => savePriceAction({
         editId: initial.editId,
         productName,
         storeName,
@@ -101,10 +118,11 @@ export default function LogForm({
         isSale,
         paidOn,
         note,
-        packSize: form.mode === "each" && parseAmount(packAmount) ? { quantity: parseAmount(packAmount)!, unit: packUnit } : null,
+        packSize: size?.ok ? size.size : null,
         rememberSize: form.mode === "total" && rememberSize,
         listItemId: initial.listItemId,
-      });
+        clientKey,
+      }));
       if (!r.ok) {
         setError(r.error);
         return;
@@ -116,10 +134,11 @@ export default function LogForm({
   // The next receipt step keeps the store and date (one shop, one receipt).
   const nextReceiptUrl = () => `/log?receipt=1&store=${encodeURIComponent(storeName.trim())}&date=${paidOn}`;
 
-  function skip() {
+  function skip(what: "bought" | "not-bought") {
     if (!initial.listItemId) return;
     start(async () => {
-      const r = await skipListItemAction(initial.listItemId!);
+      setError(null);
+      const r = await callAction(() => skipListItemAction(initial.listItemId!, what));
       if (!r.ok) setError(r.error);
       else router.push(nextReceiptUrl());
     });
@@ -128,7 +147,7 @@ export default function LogForm({
   function remove() {
     if (!initial.editId || !confirm("Delete this price?")) return;
     start(async () => {
-      const r = await deletePriceAction(initial.editId!);
+      const r = await callAction(() => deletePriceAction(initial.editId!));
       if (!r.ok) setError(r.error);
       else router.push(`/items/${r.data.productId}`);
     });
@@ -137,6 +156,19 @@ export default function LogForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       {initial.hint && <Note>{initial.hint}</Note>}
+      {initial.offer && storeKey(storeName) !== storeKey(initial.offer.storeName) && (
+        <button
+          type="button"
+          className="block w-full rounded-xl bg-chip px-3 py-3 text-left text-[13px] leading-snug text-muted active:opacity-70"
+          onClick={() => {
+            setStoreName(initial.offer!.storeName);
+            setForm(initial.offer!.form);
+            setIsSale(true);
+          }}
+        >
+          On special at {initial.offer.storeName}, {initial.offer.priceText}. <b className="font-semibold text-ink underline underline-offset-2">Bought it there?</b>
+        </button>
+      )}
       <label className="block">
         <span className={LABEL}>Item</span>
         <input
@@ -155,6 +187,7 @@ export default function LogForm({
           ))}
         </datalist>
         {productName.trim() && !product && <span className="mt-1 block text-[12px] text-muted">New item: it&apos;ll be added.</span>}
+        {product && nameKey(product.name) !== nameKey(productName) && <span className="mt-1 block text-[12px] text-muted">Saved under {product.name}.</span>}
       </label>
 
       <div>
@@ -162,7 +195,7 @@ export default function LogForm({
         {recentStores.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {recentStores.map((s) => {
-              const on = s.name.toLowerCase() === storeName.trim().toLowerCase();
+              const on = storeKey(s.name) === storeKey(storeName);
               return (
                 <button
                   key={s.name}
@@ -187,6 +220,7 @@ export default function LogForm({
           onChange={(e) => setStoreName(e.target.value)}
           onBlur={() => prefill(productName, storeName)}
           placeholder="Store"
+          aria-label="Store"
           autoComplete="off"
           required
         />
@@ -241,7 +275,7 @@ export default function LogForm({
         <div>
           <span className={LABEL}>Weight or volume on the label</span>
           <div className="flex gap-2">
-            <input className={INPUT} inputMode="decimal" value={form.amount ?? ""} onChange={(e) => set({ amount: e.target.value })} placeholder="e.g. 2.905" />
+            <input className={INPUT} inputMode="decimal" value={form.amount ?? ""} onChange={(e) => set({ amount: e.target.value })} placeholder="e.g. 2.905" aria-label="Weight or volume on the label" />
             <select className={`${INPUT} w-24`} value={form.amountUnit ?? "kg"} onChange={(e) => set({ amountUnit: e.target.value as UnitCode })} aria-label="Unit">
               {AMOUNT_UNITS.map((u) => (
                 <option key={u}>{u}</option>
@@ -261,13 +295,14 @@ export default function LogForm({
         <div>
           <span className={LABEL}>Size of one (optional)</span>
           <div className="flex gap-2">
-            <input className={INPUT} inputMode="decimal" value={packAmount} onChange={(e) => setPackAmount(e.target.value)} placeholder="e.g. 454" />
+            <input className={INPUT} inputMode="decimal" value={packAmount} onChange={(e) => setPackAmount(e.target.value)} placeholder="e.g. 454" aria-label="Size of one" />
             <select className={`${INPUT} w-24`} value={packUnit} onChange={(e) => setPackUnit(e.target.value as UnitCode)} aria-label="Unit">
               {PACK_UNITS.map((u) => (
                 <option key={u}>{u}</option>
               ))}
             </select>
           </div>
+          {size && !size.ok && <p className="mt-1 text-[12px] text-bad">{size.error}</p>}
           <p className="mt-1 text-[12px] text-muted">Lets it be compared per kg or L with other stores. Remembered for this store.</p>
         </div>
       )}
@@ -281,7 +316,7 @@ export default function LogForm({
                 vs usual {formatUnitPriceInline(verdict.baseline, unitPref)} at {verdict.baseline.storeName}
               </p>
             ) : (
-              <p className="text-[12px] text-muted">{product ? "First regular price for this item" : ""}</p>
+              <p className="text-[12px] text-muted">{isSale ? "A sale price is kept as a record, not as your usual price" : product ? "First regular price for this item" : ""}</p>
             )}
           </div>
           {verdict && <VerdictPill verdict={verdict.verdict} delta={verdict.delta} />}
@@ -311,11 +346,15 @@ export default function LogForm({
         <input className={INPUT} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. family pack" maxLength={500} />
       </label>
 
+      {!built.ok && form.price.trim() && (form.amount?.trim() || form.mode !== "total") && <p className="text-[12px] text-bad">{built.error}</p>}
+      {askNow && <Note tone="bad">{question}</Note>}
       {error && <Note tone="bad">{error}</Note>}
 
       <button type="submit" className={`${BTN} h-12 w-full text-[15px]`} disabled={pending}>
         {pending
           ? "Saving…"
+          : askNow
+            ? "Yes, that's right: save it"
           : initial.editId
             ? "Save changes"
             : receipt
@@ -327,9 +366,15 @@ export default function LogForm({
                 : "Save price"}
       </button>
       {receipt && initial.listItemId && (
-        <button type="button" onClick={skip} className={`${BTN_SECONDARY} w-full`} disabled={pending}>
-          Skip: didn&apos;t buy it or nothing to log
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => skip("not-bought")} className={BTN_SECONDARY} disabled={pending}>
+            Didn&apos;t buy it
+          </button>
+          <button type="button" onClick={() => skip("bought")} className={BTN_SECONDARY} disabled={pending}>
+            Bought, don&apos;t log
+          </button>
+          <p className="col-span-2 text-center text-[11px] text-muted">&ldquo;Didn&apos;t buy it&rdquo; puts it back on the list.</p>
+        </div>
       )}
       {initial.editId && (
         <button type="button" onClick={remove} className={`${BTN_SECONDARY} w-full text-bad`} disabled={pending}>

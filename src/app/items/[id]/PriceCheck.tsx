@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Card, INPUT, UnitPrice, VerdictPill } from "@/components/ui";
-import { type EntryForm, buildPriceInput, parseAmount } from "@/core/price-entry";
+import { type EntryForm, buildPriceInput, parseOptionalSize } from "@/core/price-entry";
 import { type NormalizedPrice, type PackSize, type UnitPreference, normalize } from "@/core/prices";
 import type { Kind, UnitCode } from "@/core/units";
 import { type Baseline, type VerdictSettings, formatDelta, judge } from "@/core/verdict";
@@ -94,7 +94,8 @@ export default function PriceCheck({
   const form = toForm(chip, price, amount, amountUnit, count);
   const built = price.trim() ? buildPriceInput(form) : null;
   const preview = built?.ok ? normalize(built.input) : null;
-  const pack = chip === "each" && parseAmount(size) ? { quantity: parseAmount(size)!, unit: sizeUnit } : packSize;
+  const typedSize = chip === "each" && kind !== "count" ? parseOptionalSize(size, sizeUnit) : null;
+  const pack = (typedSize?.ok && typedSize.size) || packSize;
   const j = preview && baseline ? judge(preview, baseline, verdictSettings, pack) : null;
   const flyer =
     preview && cheapest
@@ -111,13 +112,17 @@ export default function PriceCheck({
           ? { j, title: undefined }
           : null;
 
-  const params = new URLSearchParams({ mode: form.mode, price: price.trim().replace(/^\$/, "") });
+  const params = new URLSearchParams({ mode: form.mode, price: price.trim() });
   if (productId) params.set("product", String(productId));
   else params.set("name", name);
   if (form.perUnit) params.set("per", form.perUnit);
   if (form.mode === "total" && amount) params.set("amount", amount.trim());
   if (form.mode === "total") params.set("unit", amountUnit);
   if (form.mode === "multi") params.set("count", count);
+  if (typedSize?.ok && typedSize.size) {
+    params.set("size", size.trim());
+    params.set("sizeUnit", sizeUnit);
+  }
 
   return (
     <Card className="space-y-2.5 px-3 py-3">
@@ -188,6 +193,7 @@ export default function PriceCheck({
         </div>
       )}
 
+      {typedSize && !typedSize.ok && <p className="text-[12px] text-bad">{typedSize.error}</p>}
       {built && !built.ok && price.trim() && <p className="text-[12px] text-muted">{built.error}</p>}
       {preview && (
         <div className="flex items-center gap-3 rounded-xl bg-paper px-3 py-2.5" aria-live="polite">

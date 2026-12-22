@@ -1,10 +1,12 @@
 // Grocery Tracker v2 service worker: keeps the list and last-known prices
 // readable in the store with no signal.
-//  - pages, page data and GET /api/list: network first (4 s), then the last copy
+//  - pages and page data: network first (4 s), then the last copy
+//  - /api/list: straight to the network. The page keeps the newest list itself; a copy
+//    from here looked like a fresh answer and un-ticked things on weak signal
 //  - built assets (/_next/static, icons): cache first, they never change
 //  - everything else (saving, exports, restore): straight to the network
 // Old caches (including v1's) are removed on activate.
-const VERSION = "v2-1";
+const VERSION = "v2-2";
 const PAGES = `gt-pages-${VERSION}`;
 const ASSETS = `gt-assets-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
@@ -27,8 +29,7 @@ function isAsset(url) {
 
 function isPageData(request, url) {
   if (request.mode === "navigate") return true;
-  if (request.headers.get("RSC") === "1" || url.searchParams.has("_rsc")) return true;
-  return url.pathname === "/api/list";
+  return request.headers.get("RSC") === "1" || url.searchParams.has("_rsc");
 }
 
 async function cacheFirst(request) {
@@ -59,7 +60,7 @@ async function networkFirst(request) {
     return await network;
   } catch {
     return new Response(
-      "<!doctype html><meta name=viewport content='width=device-width'><body style='font:16px system-ui;padding:24px;background:#f7f4ee'><h1>Offline</h1><p>This page hasn't been opened on this phone yet. Open the list once with signal and it will work offline after that.</p>",
+      "<!doctype html><meta name=viewport content='width=device-width'><body style='font:16px system-ui;padding:24px;background:#f7f4ee'><h1>Offline</h1><p>This page hasn't been opened on this phone yet. Try again when you have signal.</p><p><a href='/' style='display:inline-block;padding:12px 18px;border-radius:12px;background:#1a1916;color:#fff;font-weight:600;text-decoration:none'>Back to the list</a></p><script>const again=()=>fetch('/api/health',{cache:'no-store'}).then(r=>{if(r.ok)location.reload()}).catch(()=>{});addEventListener('online',again);setInterval(again,8000)</script>",
       { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } },
     );
   }

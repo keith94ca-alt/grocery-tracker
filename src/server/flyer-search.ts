@@ -1,10 +1,11 @@
 import "server-only";
-import { type FlyerItem, toFlyerItem } from "@/core/flyer";
+import { type FlyerItem, packLabel, toFlyerItem } from "@/core/flyer";
 import { type Comparison, compareItems } from "@/core/compare";
 import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
 import { includedFlyerStores } from "@/core/flyer-stores";
 import { isRunning } from "@/core/flyer-week";
 import { flyerKey, matchesProduct } from "@/core/match";
+import { findByName, nameKey } from "@/core/names";
 import type { NormalizedPrice, PackSize } from "@/core/prices";
 import { type Baseline, type Judgement, judge } from "@/core/verdict";
 import { db } from "./db";
@@ -33,6 +34,8 @@ export interface FlyerSearchResult {
   /** the item we buy that this is, if any */
   product: { id: number; name: string; onList: boolean } | null;
   judgement: Judgement | null;
+  /** "18.14 kg" when the price is for a pack of that size */
+  pack: string | null;
   /** it's the thing searched for (not just something Flipp thought was related) */
   matches: boolean;
 }
@@ -83,10 +86,10 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
   ]);
   const products = [...pricing.values()].map((p) => ({ id: p.productId, name: p.name, pricing: p }));
   const items = products
-    .filter((p) => matchesProduct(query, p.name) || p.name.toLowerCase().includes(query))
+    .filter((p) => matchesProduct(query, p.name) || nameKey(p.name).includes(nameKey(query)))
     .slice(0, 4)
     .map((p) => ({ id: p.id, name: p.name, baseline: p.pricing.baseline, packSize: p.pricing.packSize }));
-  const usual = items.length === 1 ? items[0]! : (items.find((i) => i.name.toLowerCase() === query) ?? null);
+  const usual = items.length === 1 ? items[0]! : (findByName(items, query, { loose: true }) ?? null);
 
   let found: FlyerItem[];
   try {
@@ -130,6 +133,7 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       imageUrl: it.imageUrl,
       product: match ? { id: match.id, name: match.name, onList: onList.has(match.id) } : null,
       judgement: match ? judge(price, match.pricing.baseline, settings.verdict, match.pricing.packSize) : null,
+      pack: packLabel(it.parsed.input, it.multiBuy),
       matches: matchesProduct(it.name, query),
     });
   }

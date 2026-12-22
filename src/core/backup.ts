@@ -3,6 +3,7 @@
  * values are recomputed on restore, so a backup can't carry bad math.
  */
 import { isIsoDate } from "./dates";
+import { nameKey, storeKey } from "./names";
 import { isUnitCode } from "./units";
 
 export const BACKUP_APP = "grocery-tracker";
@@ -42,7 +43,8 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 
 function arr(o: Obj, key: string): Obj[] {
   const v = o[key];
-  if (v === undefined) return [];
+  // Every backup the app makes has every section: a missing one means a cut-off or edited file.
+  if (v === undefined) throw new Invalid(`This backup is incomplete ("${key}" is missing). Nothing was changed.`);
   if (!Array.isArray(v) || !v.every(isObj)) throw new Invalid(`"${key}" must be a list`);
   return v;
 }
@@ -74,6 +76,25 @@ function date(o: Obj, key: string): string {
   return typeof v === "string" && !Number.isNaN(new Date(v).getTime()) ? v : new Date(0).toISOString();
 }
 
+/** id -> the id of the first entry with the same name. */
+function sameNames(rows: { id: number; name: string }[], key: (name: string) => string): Map<number, number> {
+  const first = new Map<string, number>();
+  for (const r of rows) if (!first.has(key(r.name))) first.set(key(r.name), r.id);
+  return new Map(rows.map((r) => [r.id, first.get(key(r.name))!]));
+}
+
+/** Drop later rows with a key already seen (null keys are always kept). */
+function firstOfEach<T>(rows: T[], key: (row: T) => string | null): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const k = key(r);
+    if (k === null) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 export function parseBackup(raw: unknown): ParseResult {
   try {
     if (!isObj(raw) || raw.app !== BACKUP_APP) throw new Invalid("This isn't a Grocery Tracker backup");
@@ -88,17 +109,19 @@ export function parseBackup(raw: unknown): ParseResult {
     const storeIds = new Set(stores.map((s) => s.id));
     const productIds = new Set(products.map((p) => p.id));
     if (storeIds.size !== stores.length || productIds.size !== products.length) throw new Invalid("Duplicate ids");
-    if (new Set(stores.map((s) => s.name.toLowerCase())).size !== stores.length) throw new Invalid("Duplicate store names");
-    if (new Set(products.map((p) => p.name.toLowerCase())).size !== products.length) throw new Invalid("Duplicate item names");
+    if (stores.length + products.length === 0) throw new Invalid("This backup is empty. Nothing was changed.");
+    // The same name twice (older versions could make "Crème" and "CRÈME") becomes one entry with everything in it.
+    const storeIs = sameNames(stores, storeKey);
+    const productIs = sameNames(products, nameKey);
     const product = (o: Obj, where: string) => {
       const id = int(o, "productId", where);
       if (!productIds.has(id)) throw new Invalid(`${where}: unknown item ${id}`);
-      return id;
+      return productIs.get(id)!;
     };
     const store = (o: Obj, where: string) => {
       const id = int(o, "storeId", where);
       if (!storeIds.has(id)) throw new Invalid(`${where}: unknown store ${id}`);
-      return id;
+      return storeIs.get(id)!;
     };
 
     const prices = arr(raw, "prices").map((p, i) => {
@@ -148,8 +171,6 @@ export function parseBackup(raw: unknown): ParseResult {
       if (new Set(items.map(key)).size !== items.length) throw new Invalid(`Duplicate ${what}`);
     };
     unique(prices, (p) => String(p.id), "price ids");
-    unique(packSizes, (p) => `${p.productId}|${p.storeId}`, "pack sizes");
-    unique(matchRules, (m) => `${m.productId}|${m.flyerKey}`, "match rules");
     unique(flyerSizes, (f) => `${f.flyerKey}|${f.storeName}`, "flyer sizes");
     unique(settings, (s) => s.key, "settings");
 
@@ -159,12 +180,12 @@ export function parseBackup(raw: unknown): ParseResult {
         app: BACKUP_APP,
         version: raw.version,
         exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "",
-        stores,
-        products,
+        stores: stores.filter((s) => storeIs.get(s.id) === s.id),
+        products: products.filter((p) => productIs.get(p.id) === p.id),
         prices,
-        packSizes,
-        listItems,
-        matchRules,
+        packSizes: firstOfEach(packSizes, (p) => `${p.productId}|${p.storeId}`),
+        listItems: firstOfEach(listItems, (l) => (l.productId !== null && !l.checked ? `open ${l.productId}` : null)),
+        matchRules: firstOfEach(matchRules, (m) => `${m.productId}|${m.flyerKey}`),
         flyerSizes,
         settings,
       },

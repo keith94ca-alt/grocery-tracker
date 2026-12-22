@@ -11,12 +11,16 @@ import {
   setMatchAction,
   updateProductAction,
 } from "@/app/actions";
+import { callAction } from "@/app/call-action";
 import { PhotoButton } from "@/components/PhotoViewer";
 import { BTN, BTN_SECONDARY, BTN_SMALL, Card, INPUT, LABEL, Note, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import { formatDate } from "@/core/dates";
 import type { UnitPreference } from "@/core/prices";
-import { parseAmount } from "@/core/price-entry";
+import { packLabel } from "@/core/flyer";
+import { findByName } from "@/core/names";
+import { parseOptionalSize } from "@/core/price-entry";
+import type { UnitCode } from "@/core/units";
 import type { SpecialView } from "@/server/pricing";
 
 function useAction() {
@@ -26,7 +30,7 @@ function useAction() {
   const run = <T,>(fn: () => Promise<ActionResult<T>>, after?: (data: T) => void) =>
     start(async () => {
       setError(null);
-      const r = await fn();
+      const r = await callAction(fn);
       if (!r.ok) {
         setError(r.error);
         return;
@@ -56,7 +60,8 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
   const { pending, error, run } = useAction();
   const [sizing, setSizing] = useState(false);
   const [amount, setAmount] = useState(s.sizeOverride ? String(s.sizeOverride.quantity) : "");
-  const [unit, setUnit] = useState<string>(s.sizeOverride?.unit ?? "g");
+  const [unit, setUnit] = useState<UnitCode>(s.sizeOverride?.unit ?? "g");
+  const [sizeError, setSizeError] = useState<string | null>(null);
   const needsSize = !s.sizeKnown || s.judgement.verdict === "unknown";
 
   return (
@@ -79,6 +84,7 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
           <p className="text-[13px]">
             <UnitPrice price={s.price} pref={pref} />
             {s.sizeOverride && <span className="text-[12px] text-muted"> · your size</span>}
+            {!s.sizeOverride && packLabel(s.input, s.multiBuy) && <span className="text-[12px] text-muted"> · {packLabel(s.input, s.multiBuy)}{s.bulk && " case"}</span>}
           </p>
           {s.validTo && <p className="text-[11px] text-muted">until {formatDate(s.validTo.slice(0, 10))}</p>}
         </div>
@@ -104,12 +110,13 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
           className="mt-2 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            const q = parseAmount(amount);
-            run(() => setFlyerSizeAction(s.flyerKey, s.storeName, q ? { quantity: q, unit } : null), () => setSizing(false));
+            const size = parseOptionalSize(amount, unit);
+            setSizeError(size.ok ? null : size.error);
+            if (size.ok) run(() => setFlyerSizeAction(s.flyerKey, s.storeName, size.size), () => setSizing(false));
           }}
         >
           <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Size" aria-label="Size" className={`${INPUT} h-9 w-24`} />
-          <select value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="Unit" className={`${INPUT} h-9 w-20`}>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as UnitCode)} aria-label="Unit" className={`${INPUT} h-9 w-20`}>
             {SIZE_UNITS.map((u) => (
               <option key={u}>{u}</option>
             ))}
@@ -119,13 +126,13 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
           </button>
         </form>
       )}
-      {error && <p className="mt-1 text-[12px] text-bad">{error}</p>}
+      {(sizeError ?? error) && <p className="mt-1 text-[12px] text-bad">{sizeError ?? error}</p>}
     </div>
   );
 }
 
 export function HiddenMatches({ productId, keys }: { productId: number; keys: string[] }) {
-  const { pending, run } = useAction();
+  const { pending, error, run } = useAction();
   return (
     <details className="mt-2 text-[12px] text-muted">
       <summary className="cursor-pointer">
@@ -141,16 +148,20 @@ export function HiddenMatches({ productId, keys }: { productId: number; keys: st
           </li>
         ))}
       </ul>
+      {error && <p className="mt-1 text-bad">{error}</p>}
     </details>
   );
 }
 
 export function DeletePackButton({ id }: { id: number }) {
-  const { pending, run } = useAction();
+  const { pending, error, run } = useAction();
   return (
-    <button type="button" className={BTN_SMALL} disabled={pending} onClick={() => run(() => deletePackSizeAction(id))}>
-      Forget
-    </button>
+    <>
+      {error && <span className="text-[12px] text-bad">Not saved</span>}
+      <button type="button" className={BTN_SMALL} disabled={pending} onClick={() => run(() => deletePackSizeAction(id))}>
+        Forget
+      </button>
+    </>
   );
 }
 
@@ -178,7 +189,8 @@ export function ItemEditor({
   const { pending, error, run, router } = useAction();
   const [form, setForm] = useState({ name, category, kind });
   const [into, setInto] = useState("");
-  const intoId = others.find((o) => o.name === into)?.id;
+  const target = findByName(others, into, { loose: true });
+  const intoId = target?.id;
 
   return (
     <Card className="space-y-4 px-4 py-4">
@@ -222,7 +234,7 @@ export function ItemEditor({
         <div className="border-t border-line pt-4">
           <span className={LABEL}>Same thing as another item?</span>
           <div className="flex gap-2">
-            <input className={INPUT} list="merge-targets" value={into} onChange={(e) => setInto(e.target.value)} placeholder="Merge into…" />
+            <input className={INPUT} list="merge-targets" value={into} onChange={(e) => setInto(e.target.value)} placeholder="Merge into…" aria-label="Merge into" />
             <datalist id="merge-targets">
               {others.map((o) => (
                 <option key={o.id} value={o.name} />
@@ -233,7 +245,7 @@ export function ItemEditor({
               className={BTN_SECONDARY}
               disabled={pending || !intoId}
               onClick={() => {
-                if (!intoId || !confirm(`Move all prices of "${name}" into "${into}" and remove "${name}"?`)) return;
+                if (!target || !intoId || !confirm(`Move all prices of "${name}" into "${target.name}" and remove "${name}"?`)) return;
                 run(() => mergeProductAction(productId, intoId), (d) => router.push(`/items/${d.intoId}`));
               }}
             >
@@ -246,7 +258,7 @@ export function ItemEditor({
       <div className="border-t border-line pt-4">
         <button
           type="button"
-          className="text-[13px] font-semibold text-bad"
+          className="-my-2 h-11 text-[13px] font-semibold text-bad"
           disabled={pending}
           onClick={() => {
             if (!confirm(`Delete "${name}" and all its prices? This can't be undone.`)) return;

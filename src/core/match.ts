@@ -101,11 +101,43 @@ function cachedKeywords(text: string): string[] {
   return k;
 }
 
+/** Words that turn what comes before them into something else: tortilla CHIPS, butter COOKIES, tomato SOUP. */
+const TAILS = new Set([
+  "chips", "chip", "crisps", "crackers", "cookies", "cookie", "candy", "candies", "fudge", "caramels", "sauce", "soup", "juice", "cake", "cakes",
+  "pie", "pies", "tarts", "tart", "popcorn", "seasoning", "dip", "drink", "drinks", "shampoo", "broth",
+]);
+/** Words that turn what comes after them into something else: PEANUT butter, ICE cream. */
+const HEADS: Record<string, string[]> = { butter: ["peanut", "almond", "cashew", "apple", "cookie"], cream: ["ice", "shaving", "hand"], milk: ["coconut", "almond", "oat", "soy"] };
+/** Sweets named after an ingredient, wherever they appear in the name. */
+const SWEETS = ["fudge", "caramels"];
+
+/** Every place the product's main word appears, it's part of some other product's name. */
+function isSomethingElse(flyerName: string, productName: string): boolean {
+  const product = cachedKeywords(productName);
+  const main = product[product.length - 1]!;
+  const own = (w: string) => product.some((p) => wordMatches(p, w));
+  if (cachedKeywords(flyerName).some((w) => SWEETS.includes(w) && !own(w))) return true;
+  const parts = flyerName.split(/[,/()]|\bor\b/i).map(orderedTokens);
+  let seen = false;
+  for (const toks of parts) {
+    for (let i = 0; i < toks.length; i++) {
+      if (!wordMatches(main, toks[i]!)) continue;
+      seen = true;
+      const next = toks[i + 1];
+      const prev = toks[i - 1];
+      const other = (next && TAILS.has(next) && !own(next)) || (prev && HEADS[main]?.includes(prev) && !own(prev));
+      if (!other) return false;
+    }
+  }
+  return seen;
+}
+
 /** True if the flyer item `flyerName` is plausibly the product `productName`. */
 export function matchesProduct(flyerName: string, productName: string): boolean {
   const flyer = cachedKeywords(flyerName);
   const product = cachedKeywords(productName);
   if (flyer.length === 0 || product.length === 0) return false;
+  if (isSomethingElse(flyerName, productName)) return false;
 
   // 1. Full containment in at least one direction.
   const productInFlyer = containsAll(product, flyer);

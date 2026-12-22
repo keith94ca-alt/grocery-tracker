@@ -80,7 +80,36 @@ describe("parseFlyerPrice", () => {
     expect(toFlyerItem(item({ current_price: 3.47, original_price: null }))?.regularCents).toBeNull();
     expect(toFlyerItem(item({ current_price: 3.47, original_price: 3.47 }))?.regularCents).toBeNull();
     // multi-buy: Flipp's regular price is for one (Btrust "2/$3, SAVE 57%")
-    expect(toFlyerItem(item({ current_price: 3, pre_price_text: "2/", original_price: 3.5 }))?.regularCents).toBe(700);
+    expect(toFlyerItem(item({ current_price: 3, pre_price_text: "2/", original_price: 3.5, sale_story: "SAVE 57%" }))?.regularCents).toBe(700);
+  });
+
+  it("multi-buy regular prices: never times the litres or grams, never a guess", () => {
+    const pepsi = item({ name: "COCA-COLA, CANADA DRY OR PEPSI SOFT DRINKS 2 L", current_price: 7, pre_price_text: "2/", post_price_text: "or $4.29 ea.", original_price: 8.58 });
+    expect(toFlyerItem(pepsi)).toMatchObject({ regularCents: 858, multiBuy: 2 });
+    const bacon = item({ name: "CARVER'S CHOICE BACON, 375 G", current_price: 10, pre_price_text: "3/", post_price_text: "less than 3, $5.99 ea", original_price: 17.97 });
+    expect(toFlyerItem(bacon)).toMatchObject({ regularCents: 1797, multiBuy: 3 });
+    // could be for one or for both: say nothing
+    expect(toFlyerItem(item({ current_price: 6, pre_price_text: "2 FOR", original_price: 7.98 }))?.regularCents).toBeNull();
+    // less than the deal, so it's the price of one
+    expect(toFlyerItem(item({ current_price: 7, pre_price_text: "2/", original_price: 4.49 }))?.regularCents).toBe(898);
+    // nonsense from the feed
+    expect(toFlyerItem(item({ current_price: 39.98, pre_price_text: "2 for", original_price: 599.98 }))?.regularCents).toBeNull();
+  });
+
+  it("only trusts a name that states one size (Burlington, Dec 2026)", () => {
+    expect(parseSizeFromName("SUFRA® HALAL CHICKEN DRUMSTICKS OR THIGHS, UP TO 1.575 KG")).toBeNull();
+    expect(parseSizeFromName("MAPLE LEAF® NATURAL BACON OR READY CRISP® BACON, 65G-375G")).toBeNull();
+    expect(parseSizeFromName("TIDE 2.15L-3.4L or GAIN 4.25L Laundry Detergent")).toBeNull();
+    expect(parseSizeFromName("DAIRYLAND AEROSOL WHIPPED CREAM (225g) or PC EGG NOG (1L)")).toBeNull();
+    expect(parseSizeFromName("COCA-COLA, OR PEPSI SOFT DRINKS, 24X355 ML OR FUZE ICED TEA, 20X341 ML")).toBeNull();
+    expect(parseSizeFromName("KETTLE BRAND, 156/198 g")).toBeNull();
+    expect(parseSizeFromName("BRAZILIAN CHICKEN WINGS, 8-10/LB, 18.14 KG")).toEqual({ quantity: 18.14, unit: "kg" });
+    expect(parseSizeFromName("OCEAN SPRAY SPARKLING CRANBERRY JUICE, 6X340 ML")).toEqual({ quantity: 2040, unit: "mL" });
+    expect(parseSizeFromName("Ratchet strap 1,200 lb")).toEqual({ quantity: 1200, unit: "lb" });
+  });
+
+  it("a pack size before the price wins over the piece size in the name", () => {
+    expect(perCanonical(item({ name: "CHICKEN NUGGETS 20G", current_price: 34.98, pre_price_text: "4 kg", post_price_text: "/each" }))).toBe("$8.75/kg");
   });
 
   it("skips items with no real price", () => {

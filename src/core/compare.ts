@@ -34,8 +34,13 @@ export function dominantKind(prices: NormalizedPrice[]): Kind | null {
   return ORDER.reduce((best, k) => (count(k) > count(best) ? k : best), ORDER[0]!);
 }
 
-export function compareItems<T extends { storeName: string; price: NormalizedPrice }>(items: T[], kind?: Kind): Comparison<T> | null {
-  const k = kind ?? dominantKind(items.map((i) => i.price));
+/**
+ * Rank the items in one unit. Packs of unknown size ("$10.00, up to 925 g")
+ * don't get a say in which unit, and are only ranked per item when nothing in
+ * the flyers states a size.
+ */
+export function compareItems<T extends { storeName: string; price: NormalizedPrice; sizeKnown?: boolean }>(items: T[], kind?: Kind): Comparison<T> | null {
+  const k = kind ?? dominantKind(items.filter((i) => i.sizeKnown !== false).map((i) => i.price)) ?? dominantKind(items.map((i) => i.price));
   if (!k) return null;
   const rows: Ranked<T>[] = [];
   const notComparable: T[] = [];

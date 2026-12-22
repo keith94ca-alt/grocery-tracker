@@ -1,5 +1,6 @@
 import "server-only";
 import { localDate } from "@/core/dates";
+import { isBulkPack } from "@/core/flyer";
 import { matchesProduct } from "@/core/match";
 import { type NormalizedPrice, type PackSize, type PriceInput, normalize, toKind } from "@/core/prices";
 import { type Kind, type UnitCode, isUnitCode, kindOf } from "@/core/units";
@@ -7,6 +8,8 @@ import { type Baseline, type Judgement, type PaidPrice, findBaseline, judge } fr
 import { db } from "./db";
 import { activeFlyerItems } from "./flyers";
 import type { AppSettings } from "./settings";
+
+const KIND_ORDER: Kind[] = ["mass", "volume", "count"];
 
 export interface PaidRow extends PaidPrice {
   id: number;
@@ -37,6 +40,10 @@ export interface SpecialView {
   input: PriceInput;
   judgement: Judgement;
   confirmed: boolean;
+  /** packages the price is for ("2/$7" = 2) */
+  multiBuy: number;
+  /** a wholesale case: listed on the item page, never the headline deal */
+  bulk: boolean;
 }
 
 export interface ProductPricing {
@@ -169,6 +176,8 @@ export async function priceProducts(
             : { priceCents: item.priceCents, quantity: item.quantity, unit: item.unit as UnitCode },
         judgement: judge(price, baseline, settings.verdict, packSize),
         confirmed: rule === "confirmed",
+        multiBuy: item.multiBuy,
+        bulk: isBulkPack({ priceCents: item.priceCents, quantity: item.quantity, unit: item.unit as UnitCode }, item.multiBuy),
       });
     }
     // Best first: comparable prices by saving, then the rest by price.
@@ -178,7 +187,11 @@ export async function priceProducts(
       if (da !== null && db_ !== null) return da - db_;
       if (da !== null) return -1;
       if (db_ !== null) return 1;
-      return a.price.centsPerCanonical - b.price.centsPerCanonical;
+      // Nothing to compare with: like with like (what this item is compared per first), never $/kg against $/L.
+      // Things bought by the package go by what one package costs.
+      if (kind === "count") return a.input.priceCents / a.multiBuy - b.input.priceCents / b.multiBuy;
+      const rank = (s: SpecialView) => (s.price.kind === kind ? 0 : 1 + KIND_ORDER.indexOf(s.price.kind));
+      return rank(a) - rank(b) || a.price.centsPerCanonical - b.price.centsPerCanonical;
     });
 
     result.set(product.id, {
@@ -194,7 +207,7 @@ export async function priceProducts(
         [...storePackOf.entries()].filter(([k]) => k.startsWith(`${product.id}|`)).map(([k, v]) => [Number(k.split("|")[1]), v]),
       ),
       specials,
-      best: specials[0] ?? null,
+      best: specials.find((s) => !s.bulk) ?? null,
     });
   }
   return result;

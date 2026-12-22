@@ -11,7 +11,7 @@ import { getStoreLogos } from "@/server/flyers";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
-import PriceCheck from "./PriceCheck";
+import PriceCheck, { ALL_CHIPS } from "./PriceCheck";
 
 const KIND_LABEL = { mass: "by weight", volume: "by volume", count: "per item" } as const;
 
@@ -31,7 +31,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader
         eyebrow={
-          <Link href="/items" className="hover:text-ink">
+          <Link href="/items" className="-my-3 inline-block py-3 hover:text-ink">
             ‹ {product.category} · compared {KIND_LABEL[product.kind]}
           </Link>
         }
@@ -50,6 +50,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           productId={product.productId}
           name={product.name}
           kind={product.kind}
+          chips={product.history.length === 0 ? ALL_CHIPS[product.kind] : undefined}
           baseline={baseline}
           cheapest={cheapest ? { storeName: cheapest.storeName, price: cheapest.price } : null}
           packSize={product.packSize}
