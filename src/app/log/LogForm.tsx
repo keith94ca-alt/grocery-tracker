@@ -7,14 +7,17 @@ import { callAction } from "@/app/call-action";
 import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { matchesProduct } from "@/core/match";
 import { findByName, nameKey, storeKey } from "@/core/names";
 import { formatCents, formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
 import { type Amount, formatAmount, isAmount } from "@/core/quantity";
 import { unusualPrice } from "@/core/sanity";
+import type { TagResult } from "@/core/tag";
 import { boughtAmount, expectedFor, paidFor } from "@/core/trip";
 import { type UnitCode, kindOf } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
 import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
+import TagCamera from "./TagCamera";
 
 const MODES: { value: EntryMode; label: string; hint: string }[] = [
   { value: "total", label: "Total", hint: "Price on the label + the weight (Costco, meat counter)" },
@@ -51,6 +54,7 @@ export default function LogForm({
   receipt,
   unitPref,
   verdictSettings,
+  tagReader = false,
 }: {
   products: LogProduct[];
   stores: { name: string; local: boolean; logo: string | null }[];
@@ -58,6 +62,8 @@ export default function LogForm({
   receipt: ReceiptState | null;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
+  /** reading label photos is switched on */
+  tagReader?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -81,6 +87,23 @@ export default function LogForm({
   /** the odd-looking price we've already asked about */
   const [asked, setAsked] = useState<string | null>(null);
   const [rememberSize, setRememberSize] = useState(false);
+  /** what the last label photo said, shown until the form is saved */
+  const [fromLabel, setFromLabel] = useState<{ summary: string; warnings: string[]; name: string | null } | null>(null);
+
+  function applyLabel(r: Extract<TagResult, { ok: true }>) {
+    setForm(r.form);
+    if (r.size) {
+      setPackAmount(r.size.amount);
+      setPackUnit(r.size.unit);
+    }
+    setIsSale(r.isSale);
+    setAsked(null);
+    setError(null);
+    // Only an item we already have: a label's "CKN THGH BNLS" shouldn't become a new item.
+    const match = !productName.trim() && r.name ? products.filter((p) => matchesProduct(r.name!, p.name)).sort((a, b) => b.name.length - a.name.length)[0] : undefined;
+    if (match) setProductName(match.name);
+    setFromLabel({ summary: r.summary, warnings: r.warnings, name: !productName.trim() && !match ? r.name : null });
+  }
 
   const product = findByName(products, productName, { loose: true });
   const store = stores.find((s) => storeKey(s.name) === storeKey(storeName));
@@ -251,6 +274,19 @@ export default function LogForm({
         </datalist>
         {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
       </div>
+
+      {tagReader && <TagCamera onRead={applyLabel} />}
+      {fromLabel && (
+        <Note tone={fromLabel.warnings.length ? "bad" : undefined}>
+          <b className="font-semibold">From the label: {fromLabel.summary}.</b> Check it before saving.
+          {fromLabel.warnings.map((w) => (
+            <span key={w} className="mt-1 block">
+              {w}
+            </span>
+          ))}
+          {fromLabel.name && <span className="mt-1 block">The label says &ldquo;{fromLabel.name}&rdquo;: type which item that is above.</span>}
+        </Note>
+      )}
 
       <div>
         <span className={LABEL}>How is the price shown?</span>

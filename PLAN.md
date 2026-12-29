@@ -74,6 +74,11 @@ meal ideas, inflation stats, dashboards for their own sake.
 - [x] Paid vs projected after a trip (saved when an item is ticked off; `/trips`)
 - [x] Migration `quantities_and_trips`: adds columns only
 
+### Read the price from a label photo (Keith, 2026-12-29)
+- [x] Camera button on Log a price: Claude reads the label, the form is filled in, saving stays a tap
+- [x] Haiku 5.5 first; Sonnet 5.6 re-reads when the label's own numbers disagree; daily cap (TAG_DAILY_LIMIT, 60)
+- [ ] ANTHROPIC_API_KEY on the test stack (Hermes), then real label photos from Keith
+
 ### Phase 5: Cutover
 - [x] Offline: service worker keeps the list, items and prices readable with no signal
 - [x] Backup (JSON) + restore, prices as CSV (both units)
