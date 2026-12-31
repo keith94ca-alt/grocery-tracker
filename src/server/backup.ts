@@ -12,6 +12,7 @@ export async function restoreBackup(b: Backup) {
   await saveAutoBackup();
   await locked(() => db.$transaction(async (tx) => {
     await tx.listItem.deleteMany();
+    await tx.labelCode.deleteMany();
     await tx.matchRule.deleteMany();
     await tx.packSize.deleteMany();
     await tx.pricePaid.deleteMany();
@@ -32,6 +33,7 @@ export async function restoreBackup(b: Backup) {
     await tx.listItem.createMany({ data: b.listItems.map((l) => ({ ...l, createdAt: new Date(l.createdAt), checkedAt: l.checked ? new Date() : null })) });
     await tx.matchRule.createMany({ data: b.matchRules });
     await tx.flyerSize.createMany({ data: b.flyerSizes });
+    await tx.labelCode.createMany({ data: b.labelCodes });
     await tx.setting.createMany({ data: b.settings });
   }));
   return { stores: b.stores.length, products: b.products.length, prices: b.prices.length, listItems: b.listItems.length };

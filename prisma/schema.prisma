@@ -22,6 +22,7 @@ model Store {
   createdAt DateTime    @default(now())
   prices    PricePaid[]
   packSizes PackSize[]
+  labelCodes LabelCode[]
 }
 
 model Product {
@@ -35,6 +36,7 @@ model Product {
   packSizes PackSize[]
   listItems ListItem[]
   matchRules MatchRule[]
+  labelCodes LabelCode[]
 }
 
 /// A price the household actually paid, stored as stated
@@ -190,6 +192,20 @@ model MatchRule {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([productId, flyerKey])
+}
+
+/// The store's item number from an in-store barcode ("2 55501 ..." at Costco),
+/// so scanning a label fills the item in.
+model LabelCode {
+  id        Int      @id @default(autoincrement())
+  storeId   Int
+  code      String
+  productId Int
+  updatedAt DateTime @updatedAt
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, code])
 }
 
 /// Size the household entered for a flyer item Flipp didn't give one for

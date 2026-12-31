@@ -79,6 +79,12 @@ meal ideas, inflation stats, dashboards for their own sake.
 - [x] Haiku 5.5 first; Sonnet 5.6 re-reads when the label's own numbers disagree; daily cap (TAG_DAILY_LIMIT, 60)
 - [ ] ANTHROPIC_API_KEY on the test stack (Hermes), then real label photos from Keith
 
+### Scan meat labels without AI (Keith, 2026-12-31)
+- [x] Barcode (exact total + item number) + OCR for the price per kg or the weight; either gives the other; neither: type the weight
+- [x] Item number remembered per store (LabelCode): the next scan fills item and store in
+- [x] Claude stays an optional fallback (only with ANTHROPIC_API_KEY)
+- [ ] More real labels from other stores (No Frills, Fortinos, butcher) to check their barcode layout
+
 ### Phase 5: Cutover
 - [x] Offline: service worker keeps the list, items and prices readable with no signal
 - [x] Backup (JSON) + restore, prices as CSV (both units)

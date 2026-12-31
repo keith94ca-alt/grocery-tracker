@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import type { TagResult } from "@/core/tag";
 
-/** Long edge sent to Claude: enough for small print on a label, without wasting tokens. */
-const MAX_EDGE = 1600;
+/** Long edge sent: small print and barcode bars need the detail. */
+const MAX_EDGE = 2400;
 const TIMEOUT_MS = 70_000;
 
 async function shrink(file: File): Promise<string> {
@@ -15,11 +15,11 @@ async function shrink(file: File): Promise<string> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.85).split(",")[1]!;
+  return canvas.toDataURL("image/jpeg", 0.9).split(",")[1]!;
 }
 
 /** "Read the label": take a photo, and the form gets filled in from it. */
-export default function TagCamera({ onRead }: { onRead: (r: Extract<TagResult, { ok: true }>) => void }) {
+export default function TagCamera({ storeName, onRead }: { storeName: string; onRead: (r: Extract<TagResult, { ok: true }>) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export default function TagCamera({ onRead }: { onRead: (r: Extract<TagResult, {
       const res = await fetch("/api/tag", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image, mediaType: "image/jpeg" }),
+        body: JSON.stringify({ image, mediaType: "image/jpeg", storeName }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       const r = (await res.json().catch(() => null)) as (TagResult & { error?: string }) | null;
@@ -66,7 +66,7 @@ export default function TagCamera({ onRead }: { onRead: (r: Extract<TagResult, {
           <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
           <circle cx="12" cy="13" r="3.5" />
         </svg>
-        {busy ? "Reading the label…" : "Read the price from a photo of the label"}
+        {busy ? "Reading the label…" : "Scan the price label (meat, deli)"}
       </button>
       <input
         ref={input}

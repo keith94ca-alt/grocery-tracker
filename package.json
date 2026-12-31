@@ -15,11 +15,15 @@
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
+    "@tesseract.js-data/eng": "^1.0.0",
     "geist": "^1.10.0",
     "next": "16.5.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "tesseract.js": "^6.0.1",
+    "zxing-wasm": "^2.2.4"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

@@ -47,6 +47,8 @@ export interface Backup {
   }[];
   matchRules: { productId: number; flyerKey: string; status: string }[];
   flyerSizes: { flyerKey: string; storeName: string; quantity: number; unit: string }[];
+  /** item numbers from in-store barcodes (added Dec 2026; optional in older backups) */
+  labelCodes: { storeId: number; code: string; productId: number }[];
   settings: { key: string; value: string }[];
 }
 
@@ -196,6 +198,11 @@ export function parseBackup(raw: unknown): ParseResult {
       quantity: num(f, "quantity", `flyer size ${i + 1}`),
       unit: unit(f, `flyer size ${i + 1}`),
     }));
+    const labelCodes = (raw.labelCodes === undefined ? [] : arr(raw, "labelCodes")).map((c, i) => {
+      const code = str(c, "code", `label code ${i + 1}`);
+      if (!/^\d{5}$/.test(code)) throw new Invalid(`label code ${i + 1}: bad code`);
+      return { storeId: store(c, `label code ${i + 1}`), code, productId: product(c, `label code ${i + 1}`) };
+    });
     const settings = arr(raw, "settings").map((s, i) => ({ key: str(s, "key", `setting ${i + 1}`), value: str(s, "value", `setting ${i + 1}`, true) }));
 
     const unique = <T,>(items: T[], key: (t: T) => string, what: string) => {
@@ -218,6 +225,7 @@ export function parseBackup(raw: unknown): ParseResult {
         listItems: firstOfEach(listItems, (l) => (l.productId !== null && !l.checked ? `open ${l.productId}` : null)),
         matchRules: firstOfEach(matchRules, (m) => `${m.productId}|${m.flyerKey}`),
         flyerSizes,
+        labelCodes: firstOfEach(labelCodes, (c) => `${c.storeId}|${c.code}`),
         settings,
       },
     };

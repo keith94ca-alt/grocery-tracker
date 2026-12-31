@@ -1,9 +1,11 @@
 /**
- * Reading a price label from a photo. Claude reads the numbers printed on the
- * label (`TagRead`); everything here is plain checking and mapping, so a
+ * Reading a price label from a photo: the barcode and OCR on our own server
+ * (`labelToResult`), or Claude reading the numbers printed on the label
+ * (`TagRead`, only with an API key); everything here is plain checking and mapping, so a
  * misread shows up as a warning instead of a wrong price. The form is only
  * filled in: saving is always the person's tap.
  */
+import type { LabelOutcome } from "./label-read";
 import { type EntryForm, MAX_PRICE_CENTS, type PerUnit } from "./price-entry";
 import { type UnitCode, toBase } from "./units";
 
@@ -76,8 +78,54 @@ export type TagResult =
       summary: string;
       /** things to check before saving */
       warnings: string[];
+      /** how it was worked out, nothing wrong */
+      notes?: string[];
+      /** the total was read but this wasn't: the person types it */
+      missing?: "weight";
+      /** the store's item number from the barcode ("55501") */
+      code?: string | null;
+      /** what that item number was saved as last time */
+      known?: { productName: string; storeName: string } | null;
     }
   | { ok: false; error: string };
+
+const PER_TEXT = { kg: "/kg", lb: "/lb", "100g": "/100 g" } as const;
+
+/** The barcode + OCR reading as a filled-in form. */
+export function labelToResult(o: LabelOutcome): TagResult {
+  if (o.kind === "none") return { ok: false, error: "Couldn't read this label. Type the price and weight in." };
+  const warnings = o.discount ? ["There's a discount sticker on it: check this is the price you paid."] : [];
+  if (o.kind === "total-only") {
+    return {
+      ok: true,
+      form: { mode: "total", price: (o.totalCents / 100).toFixed(2), amount: "", amountUnit: "kg" },
+      size: null,
+      isSale: o.discount,
+      name: null,
+      summary: `${dollars(o.totalCents)} from the barcode`,
+      warnings,
+      missing: "weight",
+    };
+  }
+  const r = o.read;
+  const weight = String(Number(r.weight.toFixed(3)));
+  const unitPrice = r.unitCents !== null && r.per ? ` (${dollars(r.unitCents)}${PER_TEXT[r.per]})` : "";
+  return {
+    ok: true,
+    form: { mode: "total", price: (r.totalCents / 100).toFixed(2), amount: weight, amountUnit: r.weightUnit },
+    size: null,
+    isSale: o.discount,
+    name: null,
+    summary: `${dollars(r.totalCents)} for ${weight} ${r.weightUnit}${unitPrice}`,
+    warnings,
+    notes:
+      r.how === "from-price"
+        ? ["The weight wasn't readable, so it's worked out from the total and the price per kg."]
+        : r.how === "from-weight"
+          ? ["The price per kg wasn't readable, so it's worked out from the total and the weight."]
+          : [],
+  };
+}
 
 const money = (v: unknown): number | null => {
   if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) return null;

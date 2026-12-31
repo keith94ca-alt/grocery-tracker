@@ -3,7 +3,7 @@ import { BACKUP_APP, BACKUP_VERSION, type Backup } from "@/core/backup";
 import { db } from "./db";
 
 export async function exportBackup(): Promise<Backup> {
-  const [stores, products, prices, packSizes, listItems, matchRules, flyerSizes, settings] = await Promise.all([
+  const [stores, products, prices, packSizes, listItems, matchRules, flyerSizes, settings, labelCodes] = await Promise.all([
     db.store.findMany({ orderBy: { id: "asc" } }),
     db.product.findMany({ orderBy: { id: "asc" } }),
     db.pricePaid.findMany({ orderBy: { id: "asc" } }),
@@ -12,6 +12,7 @@ export async function exportBackup(): Promise<Backup> {
     db.matchRule.findMany({ orderBy: { id: "asc" } }),
     db.flyerSize.findMany({ orderBy: { id: "asc" } }),
     db.setting.findMany({ orderBy: { key: "asc" } }),
+    db.labelCode.findMany({ orderBy: { id: "asc" } }),
   ]);
   return {
     app: BACKUP_APP,
@@ -38,6 +39,7 @@ export async function exportBackup(): Promise<Backup> {
     listItems: listItems.map((l) => ({ name: l.name, productId: l.productId, checked: l.checked, sortOrder: l.sortOrder, createdAt: l.createdAt.toISOString(), quantity: l.quantity, unit: l.unit, expectedCents: l.expectedCents, expectedStore: l.expectedStore, expectedQuantity: l.expectedQuantity, expectedUnit: l.expectedUnit })),
     matchRules: matchRules.map((m) => ({ productId: m.productId, flyerKey: m.flyerKey, status: m.status })),
     flyerSizes: flyerSizes.map((f) => ({ flyerKey: f.flyerKey, storeName: f.storeName, quantity: f.quantity, unit: f.unit })),
+    labelCodes: labelCodes.map((c) => ({ storeId: c.storeId, code: c.code, productId: c.productId })),
     settings: settings.map((s) => ({ key: s.key, value: s.value })),
   };
 }

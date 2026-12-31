@@ -53,6 +53,7 @@ export interface SavePriceArgs {
   listItemId: number | null;
   clientKey: string;
   bought: { quantity: number; unit: string } | null;
+  labelCode?: string | null;
 }
 
 const MODES: EntryMode[] = ["total", "per", "each", "multi"];
@@ -87,6 +88,7 @@ export async function savePriceAction(raw: SavePriceArgs): Promise<ActionResult<
       listItemId: raw.listItemId ? id(raw.listItemId) : null,
       clientKey: text(raw.clientKey, 60) || null,
       bought: raw.bought && isAmount(raw.bought) ? raw.bought : null,
+      labelCode: typeof raw.labelCode === "string" && /^\d{5}$/.test(raw.labelCode) ? raw.labelCode : null,
     };
     const r = raw.editId ? await updatePrice(id(raw.editId), args) : await logPrice(args);
     refreshAll();

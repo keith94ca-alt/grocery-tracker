@@ -7,6 +7,7 @@ import { isUnitCode, kindOf } from "@/core/units";
 import { MAX_PRICE_CENTS } from "@/core/price-entry";
 import { db } from "./db";
 import { UserError } from "./errors";
+import { rememberLabelCode } from "./label-codes";
 import { locked } from "./lock";
 import { findOrCreateProduct } from "./products";
 import { findOrCreateStore } from "./stores";
@@ -29,6 +30,8 @@ export interface PriceArgs {
   clientKey?: string | null;
   /** How much was bought, for the trip total (a weighed pack says it itself). */
   bought?: Amount | null;
+  /** item number from a scanned in-store barcode: remembered for this item at this store */
+  labelCode?: string | null;
 }
 
 function validate(args: PriceArgs) {
@@ -133,6 +136,7 @@ export async function logPrice(args: PriceArgs) {
         : await tx.pricePaid.create({ data });
       await kindFromOnlyPrice(tx, product.id, data.kind);
       await rememberPack(tx, product.id, store.id, args);
+      if (args.labelCode) await rememberLabelCode(tx, args.labelCode, store.id, product.id);
       if (args.listItemId) await tx.listItem.deleteMany({ where: { id: args.listItemId } });
       return { price, productId: product.id };
     }),

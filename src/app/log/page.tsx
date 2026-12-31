@@ -4,7 +4,6 @@ import { BTN, Empty, PageHeader } from "@/components/ui";
 import { isIsoDate } from "@/core/dates";
 import { cleanCheck, cleanSize, getLogContext } from "@/server/log";
 import { getSettings } from "@/server/settings";
-import { tagReaderEnabled } from "@/server/tag-reader";
 import { getTrips } from "@/server/trips";
 import LogForm from "./LogForm";
 
@@ -78,7 +77,6 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
         receipt={ctx.receipt}
         unitPref={settings.unitPref}
         verdictSettings={settings.verdict}
-        tagReader={tagReaderEnabled()}
       />
     </>
   );

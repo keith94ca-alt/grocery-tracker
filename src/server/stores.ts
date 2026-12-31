@@ -37,6 +37,11 @@ export async function mergeStores(fromId: number, intoId: number) {
       if (clash) await tx.packSize.delete({ where: { id: p.id } });
       else await tx.packSize.update({ where: { id: p.id }, data: { storeId: intoId } });
     }
+    for (const c of await tx.labelCode.findMany({ where: { storeId: fromId } })) {
+      const clash = await tx.labelCode.findUnique({ where: { storeId_code: { storeId: intoId, code: c.code } } });
+      if (clash) await tx.labelCode.delete({ where: { id: c.id } });
+      else await tx.labelCode.update({ where: { id: c.id }, data: { storeId: intoId } });
+    }
     await tx.store.delete({ where: { id: fromId } });
   });
 }

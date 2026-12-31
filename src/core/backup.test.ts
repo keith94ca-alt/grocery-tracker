@@ -17,6 +17,18 @@ const good = {
   settings: [{ key: "unitPref", value: "metric" }],
 };
 
+describe("label codes", () => {
+  it("are optional (older backups) and kept when present", () => {
+    const r = parseBackup(structuredClone(good));
+    expect(r.ok && r.backup.labelCodes).toEqual([]);
+    const withCodes = { ...structuredClone(good), labelCodes: [{ storeId: 1, code: "55501", productId: 5 }, { storeId: 1, code: "55501", productId: 5 }] };
+    const r2 = parseBackup(withCodes);
+    expect(r2.ok && r2.backup.labelCodes).toEqual([{ storeId: 1, code: "55501", productId: 5 }]);
+    expect(parseBackup({ ...structuredClone(good), labelCodes: [{ storeId: 1, code: "x", productId: 5 }] })).toMatchObject({ ok: false });
+    expect(parseBackup({ ...structuredClone(good), labelCodes: [{ storeId: 7, code: "55501", productId: 5 }] })).toMatchObject({ ok: false });
+  });
+});
+
 describe("parseBackup", () => {
   it("accepts a valid backup", () => {
     const r = parseBackup(structuredClone(good));

@@ -54,7 +54,6 @@ export default function LogForm({
   receipt,
   unitPref,
   verdictSettings,
-  tagReader = false,
 }: {
   products: LogProduct[];
   stores: { name: string; local: boolean; logo: string | null }[];
@@ -62,8 +61,6 @@ export default function LogForm({
   receipt: ReceiptState | null;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
-  /** reading label photos is switched on */
-  tagReader?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -88,7 +85,9 @@ export default function LogForm({
   const [asked, setAsked] = useState<string | null>(null);
   const [rememberSize, setRememberSize] = useState(false);
   /** what the last label photo said, shown until the form is saved */
-  const [fromLabel, setFromLabel] = useState<{ summary: string; warnings: string[]; name: string | null } | null>(null);
+  const [fromLabel, setFromLabel] = useState<{ summary: string; warnings: string[]; notes: string[]; missing: boolean; name: string | null } | null>(null);
+  /** the store's item number from a scanned barcode: saved with the price, so next time the item fills itself in */
+  const [labelCode, setLabelCode] = useState<string | null>(null);
 
   function applyLabel(r: Extract<TagResult, { ok: true }>) {
     setForm(r.form);
@@ -99,10 +98,15 @@ export default function LogForm({
     setIsSale(r.isSale);
     setAsked(null);
     setError(null);
+    setLabelCode(r.code ?? null);
+    // Scanned before: the barcode's item number says what it is (and where, if no store is picked yet).
+    if (r.known && !productName.trim()) setProductName(r.known.productName);
+    if (r.known && !storeName.trim()) setStoreName(r.known.storeName);
     // Only an item we already have: a label's "CKN THGH BNLS" shouldn't become a new item.
-    const match = !productName.trim() && r.name ? products.filter((p) => matchesProduct(r.name!, p.name)).sort((a, b) => b.name.length - a.name.length)[0] : undefined;
+    const match = !productName.trim() && !r.known && r.name ? products.filter((p) => matchesProduct(r.name!, p.name)).sort((a, b) => b.name.length - a.name.length)[0] : undefined;
     if (match) setProductName(match.name);
-    setFromLabel({ summary: r.summary, warnings: r.warnings, name: !productName.trim() && !match ? r.name : null });
+    setFromLabel({ summary: r.summary, warnings: r.warnings, notes: r.notes ?? [], missing: r.missing === "weight", name: !productName.trim() && !match && !r.known ? r.name : null });
+    if (r.missing === "weight") setTimeout(() => document.getElementById("label-weight")?.focus(), 50);
   }
 
   const product = findByName(products, productName, { loose: true });
@@ -165,6 +169,7 @@ export default function LogForm({
         listItemId: initial.listItemId,
         clientKey,
         bought,
+        labelCode: labelCode && store ? labelCode : null,
       }));
       if (!r.ok) {
         setError(r.error);
@@ -275,10 +280,16 @@ export default function LogForm({
         {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
       </div>
 
-      {tagReader && <TagCamera onRead={applyLabel} />}
+      <TagCamera storeName={storeName} onRead={applyLabel} />
       {fromLabel && (
         <Note tone={fromLabel.warnings.length ? "bad" : undefined}>
-          <b className="font-semibold">From the label: {fromLabel.summary}.</b> Check it before saving.
+          <b className="font-semibold">From the label: {fromLabel.summary}.</b>{" "}
+          {fromLabel.missing ? "The weight couldn't be read: type it in below from the label." : "Check it before saving."}
+          {fromLabel.notes.map((n) => (
+            <span key={n} className="mt-1 block">
+              {n}
+            </span>
+          ))}
           {fromLabel.warnings.map((w) => (
             <span key={w} className="mt-1 block">
               {w}
@@ -331,7 +342,7 @@ export default function LogForm({
         <div>
           <span className={LABEL}>Weight or volume on the label</span>
           <div className="flex gap-2">
-            <input className={INPUT} inputMode="decimal" value={form.amount ?? ""} onChange={(e) => set({ amount: e.target.value })} placeholder="e.g. 2.905" aria-label="Weight or volume on the label" />
+            <input className={INPUT} inputMode="decimal" value={form.amount ?? ""} onChange={(e) => set({ amount: e.target.value })} id="label-weight" placeholder="e.g. 2.905" aria-label="Weight or volume on the label" />
             <select className={`${INPUT} w-24`} value={form.amountUnit ?? "kg"} onChange={(e) => set({ amountUnit: e.target.value as UnitCode })} aria-label="Unit">
               {AMOUNT_UNITS.map((u) => (
                 <option key={u}>{u}</option>

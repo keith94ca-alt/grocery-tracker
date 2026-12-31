@@ -72,6 +72,7 @@ export async function mergeProducts(fromId: number, intoId: number) {
       if (clash) await tx.matchRule.delete({ where: { id: r.id } });
       else await tx.matchRule.update({ where: { id: r.id }, data: { productId: intoId } });
     }
+    for (const c of await tx.labelCode.findMany({ where: { productId: fromId } })) await tx.labelCode.update({ where: { id: c.id }, data: { productId: intoId } });
     // Drop duplicate open list rows created by the merge.
     const open = await tx.listItem.findMany({ where: { productId: intoId, checked: false }, orderBy: { createdAt: "asc" } });
     if (open.length > 1) await tx.listItem.deleteMany({ where: { id: { in: open.slice(1).map((l) => l.id) } } });
