@@ -18,9 +18,12 @@ async function shrink(file: File): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.9).split(",")[1]!;
 }
 
-/** "Read the label": take a photo, and the form gets filled in from it. */
+class NotAnImage extends Error {}
+
+/** "Scan the label": take a photo, or pick one already taken, and the form gets filled in from it. */
 export default function TagCamera({ storeName, onRead }: { storeName: string; onRead: (r: Extract<TagResult, { ok: true }>) => void }) {
-  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +31,9 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
     setBusy(true);
     setError(null);
     try {
-      const image = await shrink(file);
+      const image = await shrink(file).catch(() => {
+        throw new NotAnImage();
+      });
       const res = await fetch("/api/tag", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -41,47 +46,50 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
       onRead(r);
     } catch (e) {
       setError(
-        e instanceof TypeError || (e instanceof DOMException && e.name !== "TimeoutError")
-          ? "No signal, so the label can't be read. Type it in instead."
-          : e instanceof DOMException
-            ? "That took too long. Try again, or type it in."
-            : e instanceof Error
-              ? e.message
-              : String(e),
+        e instanceof NotAnImage
+          ? "Can't open that file as a photo. Try a JPEG or PNG (on an iPhone, a screenshot of the photo works)."
+          : e instanceof TypeError || (e instanceof DOMException && e.name !== "TimeoutError")
+            ? "No signal, so the label can't be read. Type it in instead."
+            : e instanceof DOMException
+              ? "That took too long. Try again, or type it in."
+              : e instanceof Error
+                ? e.message
+                : String(e),
       );
     } finally {
       setBusy(false);
     }
   }
 
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) void read(f);
+  };
+  const button = "flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-ink/40 bg-card text-[14px] font-semibold active:bg-chip disabled:opacity-60";
+
   return (
     <div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => input.current?.click()}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-ink/40 bg-card text-[14px] font-semibold active:bg-chip disabled:opacity-60"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-          <circle cx="12" cy="13" r="3.5" />
-        </svg>
-        {busy ? "Reading the label…" : "Scan the price label (meat, deli)"}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        tabIndex={-1}
-        aria-label="Photo of the price label"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = "";
-          if (f) void read(f);
-        }}
-      />
+      <p className="mb-1.5 text-[12px] font-semibold text-muted">{busy ? "Reading the label…" : "Price label (meat, deli): fill this in from a photo"}</p>
+      <div className="grid grid-cols-[3fr_2fr] gap-2">
+        <button type="button" disabled={busy} onClick={() => camera.current?.click()} className={button}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+            <circle cx="12" cy="13" r="3.5" />
+          </svg>
+          {busy ? "Reading…" : "Take a photo"}
+        </button>
+        <button type="button" disabled={busy} onClick={() => gallery.current?.click()} className={button}>
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <rect x="4" y="5" width="16" height="14" rx="2" />
+            <path d="m4 16 5-5 4 4 2-2 5 5" />
+          </svg>
+          Upload
+        </button>
+      </div>
+      <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Photo of the price label" onChange={pick} />
+      {/* no capture attribute: the phone offers its gallery and files */}
+      <input ref={gallery} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Upload a photo of the price label" onChange={pick} />
       {error && <p className="mt-1 text-[12px] text-bad">{error}</p>}
     </div>
   );
