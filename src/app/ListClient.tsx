@@ -12,6 +12,7 @@ import { type Amount, parseListEntry } from "@/core/quantity";
 import { findLogo } from "@/core/store-icons";
 import { formatDelta } from "@/core/verdict";
 import type { ListRowView, ListView } from "@/server/list";
+import { useSuggest } from "@/components/useSuggest";
 import AmountStepper from "./AmountStepper";
 import { listStore } from "./list-store";
 import { outbox } from "./outbox-store";
@@ -34,6 +35,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
   const server = newer(initial, sync.view)!;
   const view = useMemo(() => ({ ...server, rows: applyOps(server.rows, ops, tempRow) }), [server, ops]);
   const message = toast ?? (sync.notice ? { text: sync.notice } : null);
+  const addSuggest = useSuggest({ value: text, onChange: setText, options: view.products.map((p) => p.name), split: true });
 
   useEffect(() => {
     if (!toast && !sync.notice) return;
@@ -124,25 +126,20 @@ export default function ListClient({ initial }: { initial: ListView }) {
         </div>
       )}
 
-      <form onSubmit={add} className="sticky top-0 z-30 -mx-4 mb-4 flex gap-2 bg-paper px-4 pt-1 pb-2">
+      <form onSubmit={add} className="sticky top-0 z-30 -mx-4 mb-4 bg-paper px-4 pt-1 pb-2">
+        <div className="flex gap-2">
         <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          list="known-items"
+          {...addSuggest.input}
           placeholder="Add an item…"
           aria-label="Add an item"
-          autoComplete="off"
           enterKeyHint="done"
           className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink"
         />
-        <datalist id="known-items">
-          {view.products.map((p) => (
-            <option key={p.id} value={p.name} />
-          ))}
-        </datalist>
         <button type="submit" className="h-12 rounded-xl bg-ink px-5 text-sm font-semibold text-white active:opacity-80">
           Add
         </button>
+        </div>
+        {addSuggest.list}
       </form>
 
       {view.rows.length === 0 && <Empty>The list is empty. Add what you need above.</Empty>}

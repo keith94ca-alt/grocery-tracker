@@ -17,6 +17,7 @@ import { boughtAmount, expectedFor, paidFor } from "@/core/trip";
 import { type UnitCode, kindOf } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
 import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
+import { useSuggest } from "@/components/useSuggest";
 import TagCamera from "./TagCamera";
 
 const MODES: { value: EntryMode; label: string; hint: string }[] = [
@@ -108,6 +109,9 @@ export default function LogForm({
     setFromLabel({ summary: r.summary, warnings: r.warnings, notes: r.notes ?? [], missing: r.missing === "weight", name: !productName.trim() && !match && !r.known ? r.name : null });
     if (r.missing === "weight") setTimeout(() => document.getElementById("label-weight")?.focus(), 50);
   }
+
+  const itemSuggest = useSuggest({ value: productName, onChange: setProductName, options: products.map((p) => p.name), onPick: (v) => prefill(v, storeName) });
+  const storeSuggest = useSuggest({ value: storeName, onChange: setStoreName, options: stores.map((s) => s.name), onPick: (v) => prefill(productName, v) });
 
   const product = findByName(products, productName, { loose: true });
   const store = stores.find((s) => storeKey(s.name) === storeKey(storeName));
@@ -220,20 +224,17 @@ export default function LogForm({
       <label className="block">
         <span className={LABEL}>Item</span>
         <input
+          {...itemSuggest.input}
           className={INPUT}
-          list="log-items"
-          value={productName}
-          onChange={(e) => setProductName(e.target.value)}
-          onBlur={() => prefill(productName, storeName)}
+          onBlur={() => {
+            itemSuggest.input.onBlur();
+            prefill(productName, storeName);
+          }}
           placeholder="e.g. Chicken thighs"
-          autoComplete="off"
+          aria-label="Item"
           required
         />
-        <datalist id="log-items">
-          {products.map((p) => (
-            <option key={p.id} value={p.name} />
-          ))}
-        </datalist>
+        {itemSuggest.list}
         {productName.trim() && !product && <span className="mt-1 block text-[12px] text-muted">New item: it&apos;ll be added.</span>}
         {product && nameKey(product.name) !== nameKey(productName) && <span className="mt-1 block text-[12px] text-muted">Saved under {product.name}.</span>}
       </label>
@@ -262,21 +263,17 @@ export default function LogForm({
           </div>
         )}
         <input
+          {...storeSuggest.input}
           className={INPUT}
-          list="log-stores"
-          value={storeName}
-          onChange={(e) => setStoreName(e.target.value)}
-          onBlur={() => prefill(productName, storeName)}
+          onBlur={() => {
+            storeSuggest.input.onBlur();
+            prefill(productName, storeName);
+          }}
           placeholder="Store"
           aria-label="Store"
-          autoComplete="off"
           required
         />
-        <datalist id="log-stores">
-          {stores.map((s) => (
-            <option key={s.name} value={s.name} />
-          ))}
-        </datalist>
+        {storeSuggest.list}
         {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
       </div>
 

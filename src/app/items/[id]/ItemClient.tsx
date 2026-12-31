@@ -1,5 +1,6 @@
 "use client";
 
+import { useSuggest } from "@/components/useSuggest";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
@@ -189,6 +190,7 @@ export function ItemEditor({
   const { pending, error, run, router } = useAction();
   const [form, setForm] = useState({ name, category, kind });
   const [into, setInto] = useState("");
+  const mergeSuggest = useSuggest({ value: into, onChange: setInto, options: others.map((o) => o.name) });
   const target = findByName(others, into, { loose: true });
   const intoId = target?.id;
 
@@ -234,12 +236,7 @@ export function ItemEditor({
         <div className="border-t border-line pt-4">
           <span className={LABEL}>Same thing as another item?</span>
           <div className="flex gap-2">
-            <input className={INPUT} list="merge-targets" value={into} onChange={(e) => setInto(e.target.value)} placeholder="Merge into…" aria-label="Merge into" />
-            <datalist id="merge-targets">
-              {others.map((o) => (
-                <option key={o.id} value={o.name} />
-              ))}
-            </datalist>
+            <input {...mergeSuggest.input} className={INPUT} placeholder="Merge into…" aria-label="Merge into" />
             <button
               type="button"
               className={BTN_SECONDARY}
@@ -252,6 +249,7 @@ export function ItemEditor({
               Merge
             </button>
           </div>
+          {mergeSuggest.list}
         </div>
       )}
 
