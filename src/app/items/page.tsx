@@ -30,7 +30,7 @@ export default async function ItemsPage() {
                     {p.best?.imageUrl ? (
                       <DealPhoto src={p.best.imageUrl} className="h-14 w-14 rounded-2xl ring-1 ring-line" />
                     ) : (
-                      <span aria-hidden className="display flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-chip text-[24px] text-plum/45">
+                      <span aria-hidden className="display flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-chip text-[24px] text-brand/45">
                         {p.name.trim().charAt(0).toUpperCase()}
                       </span>
                     )}

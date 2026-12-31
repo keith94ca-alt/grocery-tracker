@@ -139,7 +139,7 @@ export default function PriceCheck({
         {chip === "multi" && (
           <>
             <input
-              className="h-16 w-16 shrink-0 rounded-2xl border-2 border-[#b9a9b5] bg-card px-2 text-center text-[28px] font-extrabold outline-none focus:border-plum"
+              className="h-16 w-16 shrink-0 rounded-2xl border-2 border-edge bg-card px-2 text-center text-[28px] font-extrabold outline-none focus:border-brand"
               inputMode="numeric"
               value={count}
               onChange={(e) => setCount(e.target.value)}
@@ -153,7 +153,7 @@ export default function PriceCheck({
             $
           </span>
           <input
-            className="price h-16 w-full rounded-2xl border-2 border-[#b9a9b5] bg-card pr-3 pl-9 text-[32px] outline-none placeholder:text-[19px] placeholder:font-medium placeholder:tracking-normal placeholder:text-muted focus:border-plum focus:ring-4 focus:ring-plum/10"
+            className="price h-16 w-full rounded-2xl border-2 border-edge bg-card pr-3 pl-9 text-[32px] outline-none placeholder:text-[19px] placeholder:font-medium placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
             inputMode="decimal"
             enterKeyHint="done"
             value={price}
@@ -242,7 +242,7 @@ export default function PriceCheck({
         </div>
       )}
       {preview && (
-        <Link href={`/log?${params.toString()}`} className="flex min-h-11 items-center justify-center text-[15px] font-bold text-plum underline decoration-plum/30 underline-offset-4">
+        <Link href={`/log?${params.toString()}`} className="flex min-h-11 items-center justify-center text-[15px] font-bold text-brand underline decoration-brand/30 underline-offset-4">
           We bought it: log this price
         </Link>
       )}

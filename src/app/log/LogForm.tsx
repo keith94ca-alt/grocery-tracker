@@ -38,7 +38,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`narrow h-11 min-w-0 flex-1 rounded-xl px-1 text-[15px] whitespace-nowrap transition-colors ${o.value === value ? "bg-plum font-bold text-white" : "font-semibold text-ink"}`}
+          className={`narrow h-11 min-w-0 flex-1 rounded-xl px-1 text-[15px] whitespace-nowrap transition-colors ${o.value === value ? "bg-brand font-bold text-white" : "font-semibold text-ink"}`}
         >
           {o.label}
         </button>
@@ -363,7 +363,7 @@ export default function LogForm({
           </div>
           {storeName.trim() && (
             <label className="mt-1 flex min-h-11 items-center gap-3 text-[14px] text-muted">
-              <input type="checkbox" checked={rememberSize} onChange={(e) => setRememberSize(e.target.checked)} className="h-5 w-5 shrink-0 accent-plum" />
+              <input type="checkbox" checked={rememberSize} onChange={(e) => setRememberSize(e.target.checked)} className="h-5 w-5 shrink-0 accent-brand" />
               Same size every time at {storeName.trim()}: remember it
             </label>
           )}

@@ -40,7 +40,7 @@ export function VerdictForm({ windowMonths, sameBand }: { windowMonths: number; 
     setSaved(false);
     run(() => setVerdictSettingsAction(m, b), () => setSaved(true));
   };
-  const select = "h-11 shrink-0 rounded-xl border-[1.5px] border-[#b9a9b5] bg-card px-2.5 text-[16px] font-semibold";
+  const select = "h-11 shrink-0 rounded-xl border-[1.5px] border-edge bg-card px-2.5 text-[16px] font-semibold";
   return (
     <div className="space-y-3 text-[15px]">
       <label className="flex items-center justify-between gap-3">
@@ -116,7 +116,7 @@ export function FlyerStores({
           <label key={m} className="flex min-h-10 items-center gap-2 py-1 text-[14px]">
             <input
               type="checkbox"
-              className="h-5 w-5 shrink-0 accent-plum"
+              className="h-5 w-5 shrink-0 accent-brand"
               checked={chosen.has(m)}
               onChange={(e) => {
                 const next = new Set(chosen);
@@ -131,7 +131,7 @@ export function FlyerStores({
         ))}
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className={`${BTN_SMALL} bg-plum! text-white!`} disabled={pending || chosen.size === 0} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
+        <button type="button" className={`${BTN_SMALL} bg-brand! text-white!`} disabled={pending || chosen.size === 0} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
           Save stores
         </button>
         {custom && (
@@ -159,7 +159,7 @@ export function StoreEditor({
   const [into, setInto] = useState("");
   if (!open) {
     return (
-      <button type="button" className="h-11 px-2 text-[15px] font-bold text-plum" onClick={() => setOpen(true)}>
+      <button type="button" className="h-11 px-2 text-[15px] font-bold text-brand" onClick={() => setOpen(true)}>
         Edit
       </button>
     );
@@ -181,7 +181,7 @@ export function StoreEditor({
       <label className="flex items-start gap-3 rounded-xl bg-chip px-3 py-2.5 text-[14px]">
         <input
           type="checkbox"
-          className="mt-0.5 h-5 w-5 shrink-0 accent-plum"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
           checked={!store.local}
           disabled={pending}
           onChange={(e) => run(() => setStoreLocalAction(store.id, !e.target.checked))}

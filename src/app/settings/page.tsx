@@ -34,10 +34,10 @@ export default async function SettingsPage() {
                   name="unitPref"
                   value={value}
                   aria-pressed={on}
-                  className={`rounded-2xl px-3.5 py-3 text-left ${on ? "bg-plum text-white" : "text-ink active:bg-chip"}`}
+                  className={`rounded-2xl px-3.5 py-3 text-left ${on ? "bg-brand text-white" : "text-ink active:bg-chip"}`}
                 >
                   <span className="block text-[16px] font-bold">{label}</span>
-                  <span className={`narrow block text-[14px] ${on ? "text-plum-soft" : "text-muted"}`}>{example}</span>
+                  <span className={`narrow block text-[14px] ${on ? "text-brand-soft" : "text-muted"}`}>{example}</span>
                 </button>
               );
             })}

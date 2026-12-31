@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { callAction } from "@/app/call-action";
 import { addToListAction } from "@/app/actions";
 import { refreshFlyersAction } from "@/app/settings/actions";
-import { BAR_BUTTON, BAR_INPUT, BTN_SMALL, LINK_BUTTON, PLUM_BAR } from "@/components/ui";
+import { BAR_BUTTON, BAR_INPUT, BTN_SMALL, LINK_BUTTON, BRAND_BAR } from "@/components/ui";
 
 export function AddButton({ name, onList }: { name: string; onList: boolean }) {
   const router = useRouter();
@@ -46,7 +46,7 @@ export function SearchBox({ initial }: { initial: string }) {
         const t = q.trim();
         start(() => router.push(t ? `/specials?q=${encodeURIComponent(t)}` : "/specials"));
       }}
-      className={`${PLUM_BAR} flex gap-2`}
+      className={`${BRAND_BAR} flex gap-2`}
     >
       <input
         type="search"

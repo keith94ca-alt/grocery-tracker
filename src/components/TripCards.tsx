@@ -30,7 +30,7 @@ export function EstimateCard({ estimate: e, logo, waiting }: { estimate: TripEst
         </span>
         <span className="min-w-0 flex-1 pb-0.5">
           <span className="block text-[15px] font-bold">Projected total</span>
-          <span className="block text-[13.5px] leading-snug text-plum-soft">
+          <span className="block text-[13.5px] leading-snug text-brand-soft">
             {e.unpriced.length > 0 ? `${e.picks.length} of ${total} items priced` : `All ${plural(total, "item")}`}
             {e.stores > 1 && ` · cheapest at ${e.stores} stores`}
             {waiting && " · updating…"}

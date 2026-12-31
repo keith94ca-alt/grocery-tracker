@@ -66,7 +66,7 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
     e.target.value = "";
     if (f) void read(f);
   };
-  const button = "flex h-[3.25rem] items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-plum/40 bg-paper text-[15px] font-bold text-plum active:bg-chip disabled:opacity-60";
+  const button = "flex h-[3.25rem] items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/40 bg-paper text-[15px] font-bold text-brand active:bg-chip disabled:opacity-60";
 
   return (
     <div>

@@ -47,13 +47,13 @@ export default function AmountStepper({ row, pref, onChange }: { row: ListRowVie
           inputMode={weight ? "decimal" : "numeric"}
           enterKeyHint="done"
           aria-label={`How much ${row.name}${weight ? ` in ${unit}` : ""}`}
-          className="h-10 w-20 rounded-xl border-2 border-plum bg-card px-2 text-center text-[17px] font-bold outline-none"
+          className="h-10 w-20 rounded-xl border-2 border-brand bg-card px-2 text-center text-[17px] font-bold outline-none"
         />
         {weight && <span className="text-[14px] text-muted">{unit}</span>}
       </form>
     );
   }
-  const button = "flex h-11 w-9 items-center justify-center text-[22px] leading-none font-semibold text-plum active:opacity-50 disabled:opacity-30";
+  const button = "flex h-11 w-9 items-center justify-center text-[22px] leading-none font-semibold text-brand active:opacity-50 disabled:opacity-30";
   return (
     <div role="group" aria-label={`How much ${row.name}`} className="-my-1 flex h-10 shrink-0 items-center rounded-full bg-chip">
       <button type="button" className={button} disabled={atMin} onClick={() => step(-1)} aria-label={`Less ${row.name}`}>

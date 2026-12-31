@@ -8,8 +8,8 @@ import { monogram, monogramTone } from "@/core/store-icons";
 import { type Verdict, formatDelta } from "@/core/verdict";
 
 /**
- * The plum top of every page. `children` go inside it (a search box, a total).
- * `open`: a sticky PlumBar follows right after, which closes the shape instead.
+ * The blue-grey top of every page. `children` go inside it (a search box, a total).
+ * `open`: a sticky BrandBar follows right after, which closes the shape instead.
  */
 export function PageHeader({
   eyebrow,
@@ -32,13 +32,13 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className={`plum-band relative isolate pt-[max(env(safe-area-inset-top),14px)] ${open ? "" : "mb-5 pb-5 before:rounded-b-[26px]"}`}>
+    <header className={`brand-band relative isolate pt-[max(env(safe-area-inset-top),14px)] ${open ? "" : "mb-5 pb-5 before:rounded-b-[26px]"}`}>
       {back && <BackLink fallback={back} />}
       <div className={`flex items-center justify-between gap-3 ${back ? "" : "pt-2"}`}>
         {icon}
         <div className="min-w-0 flex-1">
           <h1 className="display line-clamp-2 text-[28px] leading-[1.08] text-balance [overflow-wrap:anywhere]">{title}</h1>
-          {eyebrow && <p className="mt-1 text-[14px] font-medium text-plum-soft">{eyebrow}</p>}
+          {eyebrow && <p className="mt-1 text-[14px] font-medium text-brand-soft">{eyebrow}</p>}
         </div>
         {right}
       </div>
@@ -48,7 +48,7 @@ export function PageHeader({
 }
 
 /** The search or add bar under an `open` header: stays at the top while the page scrolls. */
-export const PLUM_BAR = "plum-band sticky top-0 z-30 mb-5 pt-3 pb-4 before:rounded-b-[26px] before:shadow-lift";
+export const BRAND_BAR = "brand-band sticky top-0 z-30 mb-5 pt-3 pb-4 before:rounded-b-[26px] before:shadow-lift";
 /** The text box and button that sit in it. */
 export const BAR_INPUT =
   "h-[3.25rem] min-w-0 flex-1 rounded-2xl bg-card px-4 text-[17px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-muted focus:ring-4 focus:ring-tag/60";
@@ -292,23 +292,23 @@ export function DealPhoto({ src, className = "", children }: { src: string | nul
 }
 
 export const BTN =
-  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-plum px-4 text-[15px] font-bold text-white shadow-card transition-transform active:scale-[0.98] disabled:opacity-50";
+  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 text-[15px] font-bold text-white shadow-card transition-transform active:scale-[0.98] disabled:opacity-50";
 /** The yellow one: the main thing to do on the page. */
 export const BTN_TAG =
   "inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-tag px-4 text-[17px] font-bold text-ink shadow-card transition-transform active:scale-[0.98] disabled:opacity-50";
 export const BTN_SECONDARY =
-  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-plum/25 bg-card px-4 text-[15px] font-bold text-plum transition-transform active:scale-[0.98] active:bg-chip disabled:opacity-50";
+  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-brand/25 bg-card px-4 text-[15px] font-bold text-brand transition-transform active:scale-[0.98] active:bg-chip disabled:opacity-50";
 export const BTN_SMALL =
-  "inline-flex h-9 items-center justify-center rounded-xl bg-chip px-3 text-[13px] font-bold text-plum transition-transform active:scale-95 disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center rounded-xl bg-chip px-3 text-[13px] font-bold text-brand transition-transform active:scale-95 disabled:opacity-50";
 /** A small text button with a finger-sized tap area that doesn't push the layout around. */
 export const LINK_BUTTON =
-  "-my-3 -mr-2 inline-flex h-11 items-center px-2 text-[14px] font-semibold text-plum underline decoration-plum/30 underline-offset-4 disabled:opacity-50";
+  "-my-3 -mr-2 inline-flex h-11 items-center px-2 text-[14px] font-semibold text-brand underline decoration-brand/30 underline-offset-4 disabled:opacity-50";
 export const INPUT =
-  "h-12 w-full rounded-xl border-[1.5px] border-[#b9a9b5] bg-card px-3.5 text-[16px] text-ink outline-none placeholder:text-muted/80 focus:border-plum focus:ring-4 focus:ring-plum/10";
+  "h-12 w-full rounded-xl border-[1.5px] border-edge bg-card px-3.5 text-[16px] text-ink outline-none placeholder:text-muted/80 focus:border-brand focus:ring-4 focus:ring-brand/10";
 export const LABEL = "mb-1.5 block text-[14px] font-bold text-ink";
 /** Pick one of several (stores, how the tag reads). */
 export const PILL = "inline-flex items-center justify-center rounded-full border-[1.5px] font-semibold whitespace-nowrap transition-colors";
-export const PILL_ON = "border-plum bg-plum text-white";
+export const PILL_ON = "border-brand bg-brand text-white";
 export const PILL_OFF = "border-line bg-card text-ink active:bg-chip";
 
 export function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "bad" | "good" }) {

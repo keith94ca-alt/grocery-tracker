@@ -40,7 +40,7 @@ export function PhotoButton({
     <DealButton src={src} info={info} label={`Show the ${info.storeName} flyer photo bigger`} className="block shrink-0 text-left">
       <DealPhoto src={src} className={className}>
         {children}
-        <span aria-hidden className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-plum/80 text-white">
+        <span aria-hidden className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand/80 text-white">
           <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
             <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
           </svg>
@@ -114,7 +114,7 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
   };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${info.storeName} flyer photo`} className="fixed inset-0 z-[60] flex flex-col bg-plum/95" onClick={close}>
+    <div role="dialog" aria-modal="true" aria-label={`${info.storeName} flyer photo`} className="fixed inset-0 z-[60] flex flex-col bg-brand/95" onClick={close}>
       <div className="flex justify-end p-3 pt-[max(env(safe-area-inset-top),12px)]">
         <button ref={closeRef} type="button" onClick={close} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BAR_INPUT, Empty, PLUM_BAR } from "@/components/ui";
+import { BAR_INPUT, Empty, BRAND_BAR } from "@/components/ui";
 import { nameKey } from "@/core/names";
 
 /** Filters the server-rendered item rows by name without a round trip. Kept in the URL, so Back brings it back. */
@@ -27,7 +27,7 @@ export default function ItemsFilter({ names, children }: { names: string[]; chil
   const typed = q.trim();
   return (
     <>
-      <div className={`${PLUM_BAR} flex`}>
+      <div className={`${BRAND_BAR} flex`}>
         <input
           value={q}
           onChange={(e) => {
@@ -41,7 +41,7 @@ export default function ItemsFilter({ names, children }: { names: string[]; chil
         />
       </div>
       {typed ? (
-        <Link href={`/specials?q=${encodeURIComponent(typed)}`} className="-mt-2 mb-3 flex min-h-11 items-center text-[15px] font-semibold text-plum underline underline-offset-4">
+        <Link href={`/specials?q=${encodeURIComponent(typed)}`} className="-mt-2 mb-3 flex min-h-11 items-center text-[15px] font-semibold text-brand underline underline-offset-4">
           Search this week&apos;s flyers for &ldquo;{typed}&rdquo; →
         </Link>
       ) : null}

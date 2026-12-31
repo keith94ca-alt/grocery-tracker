@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EstimateCard, LastTripLink } from "@/components/TripCards";
-import { AwayTag, BAR_BUTTON, BAR_INPUT, BTN_SMALL, BTN_TAG, Card, DealPhoto, Empty, Ends, Heading, LINK_BUTTON, OtherUnit, PLUM_BAR, PageHeader, PriceTag, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, BAR_BUTTON, BAR_INPUT, BTN_SMALL, BTN_TAG, Card, DealPhoto, Empty, Ends, Heading, LINK_BUTTON, OtherUnit, BRAND_BAR, PageHeader, PriceTag, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder, guessCategory } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { type ListOp, applyOps, newer, putBackOps } from "@/core/list-outbox";
@@ -113,7 +113,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
         {view.rows.length > 0 && <EstimateCard estimate={view.estimate} logo={logo} waiting={waiting > 0} />}
       </PageHeader>
 
-      <form onSubmit={add} className={PLUM_BAR}>
+      <form onSubmit={add} className={BRAND_BAR}>
         <div className="flex gap-2">
           <input {...addSuggest.input} placeholder="Add an item…" aria-label="Add an item" enterKeyHint="done" className={BAR_INPUT} />
           <button type="submit" className={BAR_BUTTON}>
@@ -332,7 +332,7 @@ function ListRow({
   return (
     <div className="flex items-start border-line py-1.5 pr-1 pl-1.5 [&:not(:first-child)]:border-t">
       <button type="button" onClick={() => onToggle(row)} aria-label={`Tick off ${row.name}`} aria-pressed={false} className="group flex h-12 w-12 shrink-0 items-center justify-center">
-        <span className="h-7 w-7 rounded-full border-[2.5px] border-plum/60 transition-transform group-active:scale-75 group-active:bg-plum" />
+        <span className="h-7 w-7 rounded-full border-[2.5px] border-brand/60 transition-transform group-active:scale-75 group-active:bg-brand" />
       </button>
       <div className="min-w-0 flex-1">
         <div className="flex min-h-12 items-center gap-1">
@@ -429,7 +429,7 @@ function ToLogRow({ row, onToggle, onRemove }: { row: ListRowView; onToggle: (r:
   return (
     <div className="flex min-h-14 items-center border-line py-1 pr-1 pl-1.5 [&:not(:first-child)]:border-t">
       <button type="button" onClick={() => onToggle(row)} aria-label={`Untick ${row.name}`} aria-pressed className="flex h-12 w-12 shrink-0 items-center justify-center">
-        <span className="animate-pop flex h-7 w-7 items-center justify-center rounded-full bg-plum text-white">
+        <span className="animate-pop flex h-7 w-7 items-center justify-center rounded-full bg-brand text-white">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3.4} aria-hidden>
             <path d="M5 12l5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
           </svg>

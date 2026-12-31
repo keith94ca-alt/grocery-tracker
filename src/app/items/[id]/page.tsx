@@ -47,7 +47,7 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
             <StoreIcon name={baseline.storeName} logo={findLogo(logos, baseline.storeName)} size="lg" />
           </div>
         ) : null}
-        <p className="mt-2 text-[14px] leading-snug text-plum-soft">
+        <p className="mt-2 text-[14px] leading-snug text-brand-soft">
           {baseline ? (
             <>
               Lowest regular price at {baseline.storeName}, {formatDate(baseline.paidOn)}.
