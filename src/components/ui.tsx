@@ -1,7 +1,7 @@
 import Link from "next/link";
 import BackLink from "./BackLink";
 import { type NormalizedPrice, type UnitPreference, formatUnitPrice } from "@/core/prices";
-import { formatDate } from "@/core/dates";
+import { formatDate, specialEnds } from "@/core/dates";
 import { type HistoryNote, percentOff } from "@/core/flyer-history";
 import { formatCents } from "@/core/prices";
 import { monogram, monogramTone } from "@/core/store-icons";
@@ -216,4 +216,12 @@ export function Note({ children, tone = "muted" }: { children: React.ReactNode; 
 
 export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{children}</p>;
+}
+
+/** How long a special lasts: "3 days left", or "until Jan 14" when it runs past this week. */
+export function Ends({ validTo, className = "" }: { validTo: string | null | undefined; className?: string }) {
+  const text = specialEnds(validTo);
+  if (!text) return null;
+  const soon = text === "last day" || text === "1 day left" || text === "ended";
+  return <span className={`${soon ? "font-semibold text-bad" : "text-muted"} ${className}`}>{text}</span>;
 }

@@ -5,13 +5,10 @@ import { latestAutoBackup } from "@/server/auto-backup";
 import { flyerStatus, getStoreLogos } from "@/server/flyers";
 import { getCounts, getStores } from "@/server/queries";
 import { getSettings } from "@/server/settings";
-import { setUnitPreference, setVerdictSettings } from "./actions";
-import { FlyerStores, PostalCodeForm, RestorePanel, StoreEditor } from "./SettingsClient";
+import { setUnitPreference } from "./actions";
+import { FlyerStores, PostalCodeForm, RestorePanel, StoreEditor, VerdictForm } from "./SettingsClient";
 import ImportPanel from "./ImportPanel";
 import { RefreshButton, WhileFetching } from "../specials/SpecialsClient";
-
-const WINDOWS = [3, 6, 12, 24];
-const BANDS = [0.03, 0.05, 0.1];
 
 export default async function SettingsPage() {
   const [settings, stores, counts, flyers, logos, safety] = await Promise.all([getSettings(), getStores(), getCounts(), flyerStatus(), getStoreLogos(), latestAutoBackup()]);
@@ -50,29 +47,7 @@ export default async function SettingsPage() {
 
       <Section title="Good price or not">
         <Card className="px-4 py-3">
-          <form action={setVerdictSettings} className="space-y-3 text-[14px]">
-            <label className="flex items-center justify-between gap-3">
-              <span>Usual price = lowest regular price paid in the last</span>
-              <select name="windowMonths" defaultValue={settings.verdict.windowMonths} className="h-9 rounded-lg border border-line bg-card px-2">
-                {WINDOWS.map((m) => (
-                  <option key={m} value={m}>
-                    {m} months
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center justify-between gap-3">
-              <span>&quot;About the same&quot; means within</span>
-              <select name="sameBand" defaultValue={settings.verdict.sameBand} className="h-9 rounded-lg border border-line bg-card px-2">
-                {BANDS.map((b) => (
-                  <option key={b} value={b}>
-                    ±{Math.round(b * 100)}%
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="h-9 w-full rounded-lg bg-chip text-[13px] font-semibold">Save</button>
-          </form>
+          <VerdictForm windowMonths={settings.verdict.windowMonths} sameBand={settings.verdict.sameBand} />
         </Card>
       </Section>
 

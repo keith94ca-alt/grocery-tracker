@@ -6,13 +6,13 @@ import type { Verdict } from "./verdict";
 
 export interface PlanInput {
   name: string;
-  special: { storeName: string; verdict: Verdict; delta: number | null } | null;
+  special: { storeName: string; verdict: Verdict; delta: number | null; validTo?: string | null } | null;
   usualStore: string | null;
 }
 
 export interface StorePlan {
   storeName: string;
-  items: { name: string; delta: number | null }[];
+  items: { name: string; delta: number | null; validTo?: string | null }[];
 }
 
 export interface ShoppingPlan {
@@ -24,11 +24,13 @@ export interface ShoppingPlan {
   unknown: string[];
 }
 
-function group(entries: { store: string; name: string; delta: number | null }[]): StorePlan[] {
+type Entry = { store: string; name: string; delta: number | null; validTo?: string | null };
+
+function group(entries: Entry[]): StorePlan[] {
   const map = new Map<string, StorePlan>();
   for (const e of entries) {
     const p = map.get(e.store) ?? { storeName: e.store, items: [] };
-    p.items.push({ name: e.name, delta: e.delta });
+    p.items.push(e.validTo !== undefined ? { name: e.name, delta: e.delta, validTo: e.validTo } : { name: e.name, delta: e.delta });
     map.set(e.store, p);
   }
   const saving = (p: StorePlan) => p.items.reduce((s, i) => s + (i.delta ?? 0), 0);
@@ -38,14 +40,14 @@ function group(entries: { store: string; name: string; delta: number | null }[])
 }
 
 export function buildPlan(rows: PlanInput[]): ShoppingPlan {
-  const specials: { store: string; name: string; delta: number | null }[] = [];
-  const usual: { store: string; name: string; delta: number | null }[] = [];
+  const specials: Entry[] = [];
+  const usual: Entry[] = [];
   const unknown: string[] = [];
   for (const r of rows) {
-    if (r.special && r.special.verdict === "good") specials.push({ store: r.special.storeName, name: r.name, delta: r.special.delta });
+    if (r.special && r.special.verdict === "good") specials.push({ store: r.special.storeName, name: r.name, delta: r.special.delta, validTo: r.special.validTo ?? null });
     else if (r.usualStore) usual.push({ store: r.usualStore, name: r.name, delta: null });
     // Never bought, so nothing to compare with, but it is in a flyer: that's where to get it.
-    else if (r.special) specials.push({ store: r.special.storeName, name: r.name, delta: null });
+    else if (r.special) specials.push({ store: r.special.storeName, name: r.name, delta: null, validTo: r.special.validTo ?? null });
     else unknown.push(r.name);
   }
   return { specials: group(specials), usual: group(usual), unknown };

@@ -99,7 +99,7 @@ export async function getListView(): Promise<ListView> {
       .filter((r) => !r.checked)
       .map((r) => ({
         name: r.name,
-        special: r.best ? { storeName: r.best.storeName, verdict: r.best.judgement.verdict, delta: r.best.judgement.delta } : null,
+        special: r.best ? { storeName: r.best.storeName, verdict: r.best.judgement.verdict, delta: r.best.judgement.delta, validTo: r.best.validTo } : null,
         usualStore: r.baseline?.storeName ?? null,
       })),
   );

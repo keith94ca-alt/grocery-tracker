@@ -24,12 +24,17 @@ export async function setStoreLocalAction(id: number, local: boolean): Promise<A
   });
 }
 
-export async function setVerdictSettings(formData: FormData) {
-  const months = Number(formData.get("windowMonths"));
-  const band = Number(formData.get("sameBand"));
-  if (Number.isInteger(months) && months >= 1 && months <= 24) await setSetting("windowMonths", String(months));
-  if (band >= 0.01 && band <= 0.25) await setSetting("sameBand", String(band));
-  refreshAll();
+export async function setVerdictSettingsAction(windowMonths: number, sameBand: number): Promise<ActionResult> {
+  return attempt(async () => {
+    const months = Number(windowMonths);
+    const band = Number(sameBand);
+    if (!Number.isInteger(months) || months < 1 || months > 24) throw new UserError("Pick how many months");
+    if (!(band >= 0.01 && band <= 0.25)) throw new UserError("Pick a percentage");
+    await setSetting("windowMonths", String(months));
+    await setSetting("sameBand", String(band));
+    refreshAll();
+    return undefined;
+  });
 }
 
 export async function setPostalCodeAction(postal: string): Promise<ActionResult> {

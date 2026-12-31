@@ -223,7 +223,7 @@ export interface FlyerItem {
 }
 
 /** Only https URLs are shown (the app is served over https; http images would be blocked). */
-function httpsUrl(u: string | null | undefined): string | null {
+export function httpsUrl(u: string | null | undefined): string | null {
   if (!u) return null;
   const t = u.trim().replace(/^http:\/\//i, "https://");
   return /^https:\/\/[^\s"'<>]+$/i.test(t) ? t : null;
@@ -275,4 +275,15 @@ export function toFlyerItem(raw: RawFlippItem): FlyerItem | null {
     regularCents: regularCents(raw, multiBuy),
     multiBuy,
   };
+}
+
+/** The item on flipp.com; on a phone with the Flipp app it opens in the app. */
+export function flippItemUrl(flippId: string | number, name: string, postalCode: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  return `https://flipp.com/en-ca/item/${encodeURIComponent(String(flippId))}${slug ? `-${slug}` : ""}?postal_code=${encodeURIComponent(postalCode)}`;
 }

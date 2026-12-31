@@ -1,5 +1,5 @@
 import "server-only";
-import { type FlyerItem, packLabel, toFlyerItem } from "@/core/flyer";
+import { type FlyerItem, flippItemUrl, packLabel, toFlyerItem } from "@/core/flyer";
 import { type Comparison, compareItems } from "@/core/compare";
 import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
 import { includedFlyerStores } from "@/core/flyer-stores";
@@ -31,6 +31,7 @@ export interface FlyerSearchResult {
   regularCents: number | null;
   validTo: string | null;
   imageUrl: string | null;
+  flippUrl: string;
   /** the item we buy that this is, if any */
   product: { id: number; name: string; onList: boolean } | null;
   judgement: Judgement | null;
@@ -131,6 +132,7 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       regularCents: it.regularCents,
       validTo: it.validTo,
       imageUrl: it.imageUrl,
+      flippUrl: flippItemUrl(it.flippId, it.name, settings.postalCode),
       product: match ? { id: match.id, name: match.name, onList: onList.has(match.id) } : null,
       judgement: match ? judge(price, match.pricing.baseline, settings.verdict, match.pricing.packSize) : null,
       pack: packLabel(it.parsed.input, it.multiBuy),

@@ -15,9 +15,8 @@ import {
 } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { BTN, BTN_SECONDARY, BTN_SMALL, Card, INPUT, LABEL, Note, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, Note, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
-import { formatDate } from "@/core/dates";
 import type { UnitPreference } from "@/core/prices";
 import { packLabel } from "@/core/flyer";
 import { findByName } from "@/core/names";
@@ -71,7 +70,7 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
       <div className="flex items-start gap-3">
         <PhotoButton
           src={s.imageUrl}
-          info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, regularCents: s.regularCents, validTo: s.validTo }}
+          info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, regularCents: s.regularCents, validTo: s.validTo, flippUrl: s.flippUrl }}
           className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
         />
         <div className="min-w-0 flex-1">
@@ -88,7 +87,9 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
             {s.sizeOverride && <span className="text-[12px] text-muted"> · your size</span>}
             {!s.sizeOverride && packLabel(s.input, s.multiBuy) && <span className="text-[12px] text-muted"> · {packLabel(s.input, s.multiBuy)}{s.bulk && " case"}</span>}
           </p>
-          {s.validTo && <p className="text-[11px] text-muted">until {formatDate(s.validTo.slice(0, 10))}</p>}
+          <p className="text-[11px]">
+            <Ends validTo={s.validTo} />
+          </p>
         </div>
         <VerdictPill verdict={s.judgement.verdict} delta={s.judgement.delta} />
       </div>

@@ -34,7 +34,7 @@ export interface LogInitial {
   /** size of one item, when it came from Check a price */
   size: { amount: string; unit: UnitCode } | null;
   /** this week's good special at a different store than the receipt being logged */
-  offer: { storeName: string; priceText: string; form: EntryForm } | null;
+  offer: { storeName: string; priceText: string; validTo: string | null; form: EntryForm } | null;
   /** logging off the list: how much was planned, and the cheapest it could have cost */
   trip: { amount: Amount | null; expected: { cents: number; storeName: string; amount: Amount } | null } | null;
   /** asked to edit a price that's gone */
@@ -204,7 +204,7 @@ export async function getLogContext(settings: AppSettings, params: LogParams) {
       initial.isSale = true;
       initial.hint = `Filled in from this week's ${special.storeName} flyer (${special.priceText}). Change it if you paid something else or bought it elsewhere.`;
     } else if (good[0]) {
-      initial.offer = { storeName: ourName(good[0]), priceText: good[0].priceText, form: { ...initial.form, ...formFromInput(good[0].input) } };
+      initial.offer = { storeName: ourName(good[0]), priceText: good[0].priceText, validTo: good[0].validTo, form: { ...initial.form, ...formFromInput(good[0].input) } };
     }
   }
   return { products, stores, initial, receipt, done: false as const };

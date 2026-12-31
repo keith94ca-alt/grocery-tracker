@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatDate, isIsoDate, localDate, v1TimestampToDate } from "./dates";
+import { addMonths, formatDate, isIsoDate, localDate, specialEnds, v1TimestampToDate } from "./dates";
 
 describe("localDate", () => {
   it("uses Toronto time, not UTC (10 PM Dec 10 EST is Dec 11 UTC)", () => {
@@ -37,5 +37,21 @@ describe("isIsoDate / formatDate", () => {
   it("adds the year only when it differs", () => {
     expect(formatDate("2026-03-12", "2026-12-10")).toBe("Mar 12");
     expect(formatDate("2025-03-12", "2026-12-10")).toBe("Mar 12, 2025");
+  });
+});
+
+describe("specialEnds", () => {
+  const today = "2026-12-31";
+  it("days left within the week, the date after that", () => {
+    expect(specialEnds("2026-12-31T23:59:59-05:00", today)).toBe("last day");
+    expect(specialEnds("2027-01-01T23:59:59-05:00", today)).toBe("1 day left");
+    expect(specialEnds("2027-01-06T23:59:59-05:00", today)).toBe("6 days left");
+    expect(specialEnds("2027-01-07", today)).toBe("until Jan 7, 2027");
+    expect(specialEnds("2027-01-20", "2027-01-02")).toBe("until Jan 20");
+  });
+  it("ended or unknown", () => {
+    expect(specialEnds("2026-12-30", today)).toBe("ended");
+    expect(specialEnds(null, today)).toBeNull();
+    expect(specialEnds("soon", today)).toBeNull();
   });
 });

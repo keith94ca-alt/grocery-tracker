@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { Card, Chevron, Empty, HistoryTag, LINK_BUTTON, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { Card, Chevron, Empty, Ends, LINK_BUTTON, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { guessCategory } from "@/core/categories";
 import { type Ranked, nextStore } from "@/core/compare";
 import { formatDate } from "@/core/dates";
-import { packLabel } from "@/core/flyer";
 import type { UnitPreference } from "@/core/prices";
 import type { Kind } from "@/core/units";
 import { type VerdictSettings, judge } from "@/core/verdict";
 import { type FlyerSearch, type FlyerSearchResult, searchFlyers } from "@/server/flyer-search";
 import { getSettings } from "@/server/settings";
-import { type SpecialsRow, getSpecialsView } from "@/server/specials";
+import { getSpecialsView } from "@/server/specials";
+import { getStoreLogos } from "@/server/flyers";
+import { findLogo } from "@/core/store-icons";
 import PriceCheck, { ALL_CHIPS } from "../items/[id]/PriceCheck";
+import { DealCard, SpecialsItem } from "./cards";
 import { AddButton, RefreshButton, SearchBox, WhileFetching } from "./SpecialsClient";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -33,7 +35,7 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
     );
   }
 
-  const { good, other, status } = await getSpecialsView(settings);
+  const [{ good, other, status }, logos] = await Promise.all([getSpecialsView(settings), getStoreLogos()]);
   return (
     <>
       <PageHeader eyebrow={`Week of ${formatDate(status.weekStart)}`} title="Specials" />
@@ -44,6 +46,24 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
         things you buy, compared with what you usually pay. {status.items} flyer items from {status.included.length} stores.
         {status.failedSearches > 0 && ` ${status.failedSearches} searches failed and will be retried.`}
       </p>
+
+      {status.included.length > 0 && (
+        <nav aria-label="Browse a store's flyer" className="mb-5">
+          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Browse a store&apos;s flyer</h2>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {[...status.included].sort((a, b) => a.localeCompare(b)).map((s) => (
+              <Link
+                key={s}
+                href={`/specials/${encodeURIComponent(s)}`}
+                className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card pr-3.5 pl-1.5 text-[13px] font-semibold whitespace-nowrap active:bg-chip"
+              >
+                <StoreIcon name={s} logo={findLogo(logos, s)} size="sm" />
+                {s}
+              </Link>
+            ))}
+          </div>
+        </nav>
+      )}
 
       {status.fetching && (
         <div className="mb-4">
@@ -270,11 +290,10 @@ function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; f
           <span className="font-semibold text-ink">{it.priceText}</span>
           {it.pack && ` for ${it.pack}`} · {it.name}
         </p>
-        {it.regularCents && (
-          <p className="text-[12px]">
-            <RegularPrice priceCents={it.priceCents} regularCents={it.regularCents} />
-          </p>
-        )}
+        <p className="flex flex-wrap gap-x-2 text-[12px]">
+          <Ends validTo={it.validTo} />
+          {it.regularCents && <RegularPrice priceCents={it.priceCents} regularCents={it.regularCents} />}
+        </p>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <span data-rank className={`text-[13px] font-bold ${first ? "text-good" : "text-muted"}`}>{first ? "Cheapest" : `+${Math.round(r.vsCheapest * 100)}%`}</span>
@@ -285,7 +304,7 @@ function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; f
 }
 
 function dealInfo(r: FlyerSearchResult) {
-  return { storeName: r.storeName, storeLogo: r.storeLogo, priceText: r.priceText, name: r.name, saleStory: r.saleStory, regularCents: r.regularCents, validTo: r.validTo };
+  return { storeName: r.storeName, storeLogo: r.storeLogo, priceText: r.priceText, name: r.name, saleStory: r.saleStory, regularCents: r.regularCents, validTo: r.validTo, flippUrl: r.flippUrl };
 }
 
 function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pref: UnitPreference }) {
@@ -306,7 +325,7 @@ function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pr
         </p>
         <p className="truncate text-[12px] text-muted">{r.name}</p>
         <p className="text-[13px]">
-          <UnitPrice price={r.price} pref={pref} />
+          <UnitPrice price={r.price} pref={pref} /> <Ends validTo={r.validTo} className="text-[11px]" />
         </p>
         {r.product && (
           <Link href={`/items/${r.product.id}`} className="block truncate text-[12px] text-muted">
@@ -323,98 +342,6 @@ function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pr
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         {r.judgement && <VerdictPill verdict={r.judgement.verdict} delta={r.judgement.delta} />}
         <AddButton name={r.product?.name ?? typed} onList={r.product?.onList ?? false} />
-      </div>
-    </div>
-  );
-}
-
-function DealCard({ row, pref }: { row: SpecialsRow; pref: UnitPreference }) {
-  const { best } = row;
-  return (
-    <div className="flex flex-col overflow-hidden rounded-2xl border border-line bg-card">
-      <PhotoButton
-        src={best.imageUrl}
-        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, regularCents: best.regularCents, validTo: best.validTo }}
-        className="aspect-[4/3] w-full border-b border-line"
-      >
-        <span className="absolute top-2 left-2">
-          <VerdictPill verdict={best.judgement.verdict} delta={best.judgement.delta} />
-        </span>
-      </PhotoButton>
-      <Link href={`/items/${row.productId}`} className="block px-3 pt-2.5 active:opacity-80">
-        <p className="truncate text-[14px] font-semibold">{row.name}</p>
-        <p className="mt-1 flex items-center gap-1.5 text-[12px] text-muted">
-          <StoreIcon name={best.storeName} logo={best.storeLogo} size="sm" />
-          <span className="truncate">{best.storeName}</span>
-        </p>
-        <p className="mt-1.5 truncate text-[13px] font-semibold">
-          {best.priceText}
-          {packLabel(best.input, best.multiBuy) && <span className="font-normal text-muted"> · {packLabel(best.input, best.multiBuy)}</span>}
-        </p>
-        <p className="truncate text-[12px]">
-          <UnitPrice price={best.price} pref={pref} />
-        </p>
-        {row.baseline && (
-          <p className="truncate text-[11px] text-muted">
-            usual <UnitPrice price={row.baseline} pref={pref} />
-          </p>
-        )}
-        {best.regularCents && (
-          <p className="truncate text-[11px]">
-            <RegularPrice priceCents={best.input.priceCents} regularCents={best.regularCents} />
-          </p>
-        )}
-        {row.history && (
-          <p className="mt-1 truncate text-[11px]">
-            <HistoryTag note={row.history} pref={pref} />
-          </p>
-        )}
-      </Link>
-      <div className="mt-auto flex items-center justify-between px-3 pt-2 pb-3">
-        <span className="text-[11px] text-muted">{row.others > 0 ? `+${row.others} more` : ""}</span>
-        <AddButton name={row.name} onList={row.onList} />
-      </div>
-    </div>
-  );
-}
-
-function SpecialsItem({ row, pref }: { row: SpecialsRow; pref: UnitPreference }) {
-  const { best } = row;
-  return (
-    <div className="flex min-h-14 items-center gap-3 border-line px-3 py-2.5 [&:not(:first-child)]:border-t">
-      <PhotoButton
-        src={best.imageUrl}
-        info={{ storeName: best.storeName, storeLogo: best.storeLogo, priceText: best.priceText, name: best.name, saleStory: best.saleStory, regularCents: best.regularCents, validTo: best.validTo }}
-        className="h-14 w-14 rounded-xl ring-1 ring-line"
-      />
-      <Link href={`/items/${row.productId}`} className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{row.name}</p>
-        <p className="flex items-center gap-1.5 truncate text-[12px] text-muted">
-          <StoreIcon name={best.storeName} logo={best.storeLogo} size="xs" />
-          <span className="truncate">
-            {best.storeName} · {best.priceText}
-            {row.others > 0 && ` · +${row.others} more`}
-          </span>
-        </p>
-        <p className="truncate text-[12px]">
-          <UnitPrice price={best.price} pref={pref} />
-          {row.baseline && (
-            <span className="text-muted">
-              {" "}
-              vs <UnitPrice price={row.baseline} pref={pref} />
-            </span>
-          )}
-        </p>
-        {(best.regularCents || row.history) && (
-          <p className="flex flex-wrap items-center gap-x-2 truncate text-[11px]">
-            <RegularPrice priceCents={best.input.priceCents} regularCents={best.regularCents} />
-            <HistoryTag note={row.history} pref={pref} />
-          </p>
-        )}
-      </Link>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <VerdictPill verdict={best.judgement.verdict} delta={best.judgement.delta} />
-        <AddButton name={row.name} onList={row.onList} />
       </div>
     </div>
   );

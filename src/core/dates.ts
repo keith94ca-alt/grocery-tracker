@@ -56,3 +56,18 @@ export function formatDate(date: string, today: string = localDate()): string {
   const base = `${months[m - 1]} ${d}`;
   return today.slice(0, 4) === String(y) ? base : `${base}, ${y}`;
 }
+
+/**
+ * How long a flyer price lasts, for the label next to it: days left when it
+ * ends within the week, otherwise the date. Null when unknown.
+ */
+export function specialEnds(validTo: string | null | undefined, today: string = localDate()): string | null {
+  if (!validTo || !isIsoDate(validTo.slice(0, 10))) return null;
+  const end = validTo.slice(0, 10);
+  const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return "ended";
+  if (days === 0) return "last day";
+  if (days === 1) return "1 day left";
+  if (days <= 6) return `${days} days left`;
+  return `until ${formatDate(end, today)}`;
+}

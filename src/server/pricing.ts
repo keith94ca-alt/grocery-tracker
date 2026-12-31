@@ -1,6 +1,6 @@
 import "server-only";
 import { localDate } from "@/core/dates";
-import { isBulkPack } from "@/core/flyer";
+import { flippItemUrl, isBulkPack } from "@/core/flyer";
 import { matchesProduct } from "@/core/match";
 import { type NormalizedPrice, type PackSize, type PriceInput, normalize, toKind } from "@/core/prices";
 import { type Kind, type UnitCode, isUnitCode, kindOf } from "@/core/units";
@@ -35,6 +35,8 @@ export interface SpecialView {
   validTo: string | null;
   imageUrl: string | null;
   pageUrl: string | null;
+  /** the item on Flipp (opens the Flipp app on a phone that has it) */
+  flippUrl: string;
   storeLogo: string | null;
   /** the flyer's "reg" price, same terms as priceText */
   regularCents: number | null;
@@ -171,6 +173,7 @@ export async function priceProducts(
         validTo: item.validTo,
         imageUrl: item.imageUrl,
         pageUrl: item.pageUrl,
+        flippUrl: flippItemUrl(item.flippId, item.name, settings.postalCode),
         storeLogo: item.merchantLogo,
         regularCents: item.regularCents,
         input:

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatDate } from "@/core/dates";
+import { specialEnds } from "@/core/dates";
 import { formatCents } from "@/core/prices";
 import { DealPhoto, StoreIcon } from "./ui";
 
@@ -15,6 +15,8 @@ export interface DealInfo {
   saleStory?: string | null;
   regularCents?: number | null;
   validTo?: string | null;
+  /** the item on Flipp */
+  flippUrl?: string | null;
 }
 
 /**
@@ -138,8 +140,21 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
               <p className="mt-1 text-[12px] text-muted">
                 {info.saleStory}
                 {info.saleStory && info.validTo && " · "}
-                {info.validTo && `until ${formatDate(info.validTo.slice(0, 10))}`}
+                {info.validTo && specialEnds(info.validTo)}
               </p>
+            )}
+            {info.flippUrl && (
+              <a
+                href={info.flippUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white active:opacity-80"
+              >
+                Open in Flipp
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+                </svg>
+              </a>
             )}
           </div>
         </div>

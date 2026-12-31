@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EstimateCard, LastTripLink } from "@/components/TripCards";
-import { AwayTag, BTN, Card, DealPhoto, Empty, LINK_BUTTON, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { AwayTag, BTN, Card, DealPhoto, Empty, Ends, LINK_BUTTON, PageHeader, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder, guessCategory } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { type ListOp, applyOps, newer, putBackOps } from "@/core/list-outbox";
@@ -170,6 +170,9 @@ export default function ListClient({ initial }: { initial: ListView }) {
                   <p className="mt-1 truncate text-[12px]">
                     <UnitPrice price={r.best!.price} pref={view.unitPref} />
                   </p>
+                  <p className="truncate text-[11px]">
+                    <Ends validTo={r.best!.validTo} />
+                  </p>
                 </div>
               </Link>
             ))}
@@ -211,23 +214,40 @@ export default function ListClient({ initial }: { initial: ListView }) {
       {hasPlan && (
         <Section title="Where to buy this week">
           <Card className="px-4 py-3">
-            {plan.specials.map((s) => (
+            {plan.specials.map((s) => {
+              // one end date for the store's specials: say it once
+              const ends = new Set(s.items.map((i) => i.validTo?.slice(0, 10) ?? null));
+              const shared = ends.size === 1 ? (s.items[0]?.validTo ?? null) : null;
+              return (
               <div key={s.storeName} className="flex gap-3 py-1.5">
                 <StoreIcon name={s.storeName} logo={logo(s.storeName)} size="md" />
                 <p className="min-w-0 flex-1 text-[14px] leading-snug">
                   <span className="font-semibold">{s.storeName}</span>
                   <span className="text-muted"> · on special</span>
+                  {shared && (
+                    <span className="text-[12px]">
+                      {" "}
+                      · <Ends validTo={shared} />
+                    </span>
+                  )}
                   <br />
                   {s.items.map((i, n) => (
                     <span key={i.name}>
                       {n > 0 && ", "}
                       {i.name}
                       {i.delta !== null && <span className="font-semibold text-good"> {formatDelta(i.delta)}</span>}
+                      {!shared && i.validTo && (
+                        <span className="text-[12px]">
+                          {" "}
+                          (<Ends validTo={i.validTo} />)
+                        </span>
+                      )}
                     </span>
                   ))}
                 </p>
               </div>
-            ))}
+              );
+            })}
             {plan.usual.map((s) => (
               <div key={s.storeName} className="flex gap-3 py-1.5">
                 <StoreIcon name={s.storeName} logo={logo(s.storeName)} size="md" />
@@ -328,7 +348,8 @@ function Subline({ row, pref, logo }: { row: ListRowView; pref: ListView["unitPr
   if (row.best && !usualIsBetter(row)) {
     return (
       <PriceLine store={row.best.storeName} logo={row.best.storeLogo} price={<UnitPrice price={row.best.price} pref={pref} />}>
-        {row.moreSpecials > 0 && `+${row.moreSpecials} more`}
+        <Ends validTo={row.best.validTo} />
+        {row.moreSpecials > 0 && ` · +${row.moreSpecials} more`}
       </PriceLine>
     );
   }

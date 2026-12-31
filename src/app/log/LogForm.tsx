@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
-import { localDate } from "@/core/dates";
+import { localDate, specialEnds } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { matchesProduct } from "@/core/match";
 import { findByName, nameKey, storeKey } from "@/core/names";
@@ -230,7 +230,7 @@ export default function LogForm({
             setIsSale(true);
           }}
         >
-          On special at {initial.offer.storeName}, {initial.offer.priceText}. <b className="font-semibold text-ink underline underline-offset-2">Bought it there?</b>
+          On special at {initial.offer.storeName}, {initial.offer.priceText}{initial.offer.validTo && <> ({specialEnds(initial.offer.validTo)})</>}. <b className="font-semibold text-ink underline underline-offset-2">Bought it there?</b>
         </button>
       )}
       <label className="block">

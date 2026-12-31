@@ -6,7 +6,7 @@ import { BTN_SMALL, INPUT, Note, StoreIcon } from "@/components/ui";
 import { callAction } from "@/app/call-action";
 import { parseBackup } from "@/core/backup";
 import type { ActionResult } from "@/core/action-result";
-import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction, setStoreLocalAction } from "./actions";
+import { deleteStoreAction, mergeStoresAction, renameStoreAction, setFlyerStoresAction, setPostalCodeAction, setStoreLocalAction, setVerdictSettingsAction } from "./actions";
 
 function useAction() {
   const router = useRouter();
@@ -23,6 +23,51 @@ function useAction() {
       }
     });
   return { pending, error, run };
+}
+
+const WINDOWS = [3, 6, 12, 24];
+const BANDS = [0.03, 0.05, 0.1];
+
+/** Saved as soon as a choice is made; the choice stays on screen and says it's saved. */
+export function VerdictForm({ windowMonths, sameBand }: { windowMonths: number; sameBand: number }) {
+  const { pending, error, run } = useAction();
+  const [months, setMonths] = useState(windowMonths);
+  const [band, setBand] = useState(sameBand);
+  const [saved, setSaved] = useState(false);
+  const save = (m: number, b: number) => {
+    setMonths(m);
+    setBand(b);
+    setSaved(false);
+    run(() => setVerdictSettingsAction(m, b), () => setSaved(true));
+  };
+  const select = "h-9 rounded-lg border border-line bg-card px-2";
+  return (
+    <div className="space-y-3 text-[14px]">
+      <label className="flex items-center justify-between gap-3">
+        <span>Usual price = lowest regular price paid in the last</span>
+        <select name="windowMonths" value={months} disabled={pending} onChange={(e) => save(Number(e.target.value), band)} className={select}>
+          {WINDOWS.map((m) => (
+            <option key={m} value={m}>
+              {m} months
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center justify-between gap-3">
+        <span>&quot;About the same&quot; means within</span>
+        <select name="sameBand" value={band} disabled={pending} onChange={(e) => save(months, Number(e.target.value))} className={select}>
+          {BANDS.map((b) => (
+            <option key={b} value={b}>
+              ±{Math.round(b * 100)}%
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className={`text-[12px] ${error ? "text-bad" : "text-muted"}`} aria-live="polite">
+        {error ?? (pending ? "Saving…" : saved ? "Saved. Prices are judged with this now." : "Changes save as soon as you pick.")}
+      </p>
+    </div>
+  );
 }
 
 export function PostalCodeForm({ current }: { current: string }) {
