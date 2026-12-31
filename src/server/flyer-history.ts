@@ -21,6 +21,8 @@ export interface WeekBest extends PastBest {
 
 export interface FlyerHistory {
   currentWeek: string;
+  /** every earlier week the app read flyers, newest first (a week without the item = not on special) */
+  weeks: string[];
   /** best flyer price per earlier week, newest first, in each product's own unit */
   byProduct: Map<number, WeekBest[]>;
 }
@@ -31,8 +33,8 @@ function minusDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The best flyer price for each product in each of the last HISTORY_WEEKS weeks (not this one). */
-export async function getFlyerHistory(productIds: number[] | null, settings: AppSettings): Promise<FlyerHistory> {
+/** The best flyer price for each product in each of the last `weeksBack` weeks (not this one). */
+export async function getFlyerHistory(productIds: number[] | null, settings: AppSettings, weeksBack = HISTORY_WEEKS): Promise<FlyerHistory> {
   const week = await currentWeek(settings.postalCode);
   const byProductId = productIds ? { productId: { in: productIds } } : {};
   const [products, packs, rules, sizes, weeks] = await Promise.all([
@@ -41,7 +43,7 @@ export async function getFlyerHistory(productIds: number[] | null, settings: App
     db.matchRule.findMany({ where: byProductId }),
     db.flyerSize.findMany(),
     db.flyerWeek.findMany({
-      where: { postalCode: week.postalCode, weekStart: { lt: week.weekStart, gte: minusDays(week.weekStart, 7 * HISTORY_WEEKS) } },
+      where: { postalCode: week.postalCode, weekStart: { lt: week.weekStart, gte: minusDays(week.weekStart, 7 * weeksBack) } },
       include: { items: true },
       orderBy: { weekStart: "desc" },
     }),
@@ -69,7 +71,14 @@ export async function getFlyerHistory(productIds: number[] | null, settings: App
       if (best) byProduct.set(p.id, [...(byProduct.get(p.id) ?? []), best]);
     }
   }
-  return { currentWeek: week.weekStart, byProduct };
+  return { currentWeek: week.weekStart, weeks: weeks.map((w) => w.weekStart), byProduct };
+}
+
+/** Only the last HISTORY_WEEKS weeks, so "lowest in N weeks" means the same on every page. */
+export function recentOnly(h: FlyerHistory): FlyerHistory {
+  const from = minusDays(h.currentWeek, 7 * HISTORY_WEEKS);
+  const byProduct = new Map([...h.byProduct].map(([id, l]) => [id, l.filter((w) => w.weekStart >= from)]));
+  return { ...h, weeks: h.weeks.filter((w) => w >= from), byProduct };
 }
 
 /** "Lowest in N weeks" / "was lower" for a product's best special this week. */

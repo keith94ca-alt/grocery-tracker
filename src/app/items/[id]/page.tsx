@@ -3,11 +3,14 @@ import { notFound } from "next/navigation";
 import { AwayTag, Card, Chevron, Empty, HistoryTag, PageHeader, Row, SaleTag, Section, SignPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { CATEGORIES } from "@/core/categories";
 import { formatDate } from "@/core/dates";
-import { describeInput, formatUnitPrice } from "@/core/prices";
+import { describeInput, formatCents, formatUnitPrice } from "@/core/prices";
 import { compareItems } from "@/core/compare";
 import { findLogo } from "@/core/store-icons";
 import { judge } from "@/core/verdict";
+import { PriceChart, shown, unitLabel } from "@/components/charts";
 import { getStoreLogos } from "@/server/flyers";
+import type { ItemInsights } from "@/server/insights";
+import type { UnitPreference } from "@/core/prices";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
@@ -67,6 +70,19 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           </Link>
         </div>
       </PageHeader>
+
+      <Section title="Price history">
+        <Card className="p-4">
+          {product.insights.paid.length + product.insights.flyer.length >= 2 ? (
+            <PriceChart ins={product.insights} pref={pref} sameBand={settings.verdict.sameBand} />
+          ) : (
+            <p className="py-6 text-center text-[15px] leading-snug text-balance text-muted">
+              The graph fills in as you log prices and the weekly flyers come in.
+            </p>
+          )}
+          <Insights ins={product.insights} pref={pref} />
+        </Card>
+      </Section>
 
       <Section title="Check a shelf price">
         <PriceCheck
@@ -200,4 +216,59 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
       </Section>
     </>
   );
+}
+
+/** The lines under the graph: only the ones there's enough data for. */
+function Insights({ ins, pref }: { ins: ItemInsights; pref: UnitPreference }) {
+  const price = (c: number) => `${formatCents(shown(c, ins.kind, pref))}${unitLabel(ins.kind, pref)}`;
+  const month = (d: string) => formatDate(d).replace(/ \d+(,|$)/, "$1");
+  const lines: { key: string; text: React.ReactNode; tone?: "good" | "bad" }[] = [];
+  if (ins.trend && Math.abs(ins.trend.pct) >= 0.01) {
+    const up = ins.trend.pct > 0;
+    lines.push({ key: "trend", tone: up ? "bad" : "good", text: <><b>{up ? "Up" : "Down"} {Math.round(Math.abs(ins.trend.pct) * 100)}%</b> {ins.trend.storeName && <>at {ins.trend.storeName} </>}since {month(ins.trend.since)}</> });
+  }
+  if (ins.lowest && ins.paid.length >= 2) lines.push({ key: "low", text: <>Lowest you paid: <b>{price(ins.lowest.unitCents)}</b> at {ins.lowest.storeName}, {formatDate(ins.lowest.date)}</> });
+  if (ins.cheapest) lines.push({ key: "store", text: <><b>{ins.cheapest.storeName}</b> is usually {Math.round(ins.cheapest.pct * 100)}% cheaper than {ins.cheapest.vs}</> });
+  if (ins.rhythm)
+    lines.push({
+      key: "rhythm",
+      text: (
+        <>
+          You buy it about <b>every {weeksOrDays(ins.rhythm.everyDays)}</b> · {ins.rhythm.overdue ? <b className="text-bad">due now</b> : <>next around {formatDate(ins.rhythm.due, ins.rhythm.due)}</>}
+        </>
+      ),
+    });
+  if (ins.sales) {
+    const s = ins.sales;
+    lines.push({
+      key: "sales",
+      text: s.onSpecial ? (
+        <>
+          On special <b>{s.onSpecial} of the last {s.weeks} weeks</b>
+          {s.usualStore && <>, most often at {s.usualStore}</>}
+        </>
+      ) : (
+        <>Not on special in the last {s.weeks} weeks of flyers</>
+      ),
+    });
+    if (s.low && s.lowEveryWeeks)
+      lines.push({ key: "low-every", tone: "good", text: <>Hits its low (<b>{price(s.low.unitCents)}</b>) about <b>every {s.lowEveryWeeks} weeks</b>, last at {s.low.storeName}, {formatDate(s.low.date)}</> });
+  }
+  if (!lines.length) return <p className="mt-3 text-[14px] leading-snug text-muted">Trends, the cheapest store and sale timing show up here once there are a few prices and flyer weeks.</p>;
+  return (
+    <ul className="mt-3 space-y-2 border-t border-line pt-3 text-[15px] leading-snug">
+      {lines.map((l) => (
+        <li key={l.key} className="flex gap-2.5">
+          <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${l.tone === "good" ? "bg-good" : l.tone === "bad" ? "bg-bad" : "bg-brand/50"}`} />
+          <span>{l.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function weeksOrDays(d: number): string {
+  if (d < 10) return d === 1 ? "day" : `${d} days`;
+  const w = Math.round(d / 7);
+  return w === 1 ? "week" : `${w} weeks`;
 }

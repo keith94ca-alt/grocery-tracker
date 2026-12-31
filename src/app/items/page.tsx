@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AwayTag, Card, Chevron, DealPhoto, Empty, PageHeader, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { categoryOrder } from "@/core/categories";
 import { formatDate } from "@/core/dates";
@@ -17,7 +18,19 @@ export default async function ItemsPage() {
 
   return (
     <>
-      <PageHeader open={products.length > 0} eyebrow={products.length > 0 ? `${products.length} things we buy` : undefined} title="Items" />
+      <PageHeader
+        open={products.length > 0}
+        eyebrow={products.length > 0 ? `${products.length} things we buy` : undefined}
+        title="Items"
+        right={
+          <Link href="/reports" className="flex h-11 shrink-0 items-center gap-2 rounded-2xl bg-tag pr-4 pl-3 text-[15px] font-bold text-ink shadow-card transition-transform active:scale-95">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
+              <path d="M4 20V10M10 20V4M16 20v-6M22 20H2" />
+            </svg>
+            Reports
+          </Link>
+        }
+      />
       {products.length === 0 ? (
         <Empty>No items yet. Add one to the shopping list or log a price.</Empty>
       ) : (

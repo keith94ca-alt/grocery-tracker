@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
-import { getFlyerHistory, noteFor } from "./flyer-history";
+import { getFlyerHistory, noteFor, recentOnly } from "./flyer-history";
+import { itemInsights } from "./insights";
 import { type ProductPricing, priceProducts } from "./pricing";
 import type { AppSettings } from "./settings";
 
@@ -18,16 +19,18 @@ export async function getProductDetail(id: number, settings: AppSettings) {
     db.listItem.findFirst({ where: { productId: id, checked: false } }),
     db.product.findMany({ where: { id: { not: id } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     db.matchRule.findMany({ where: { productId: id, status: "rejected" }, orderBy: { createdAt: "desc" } }),
-    getFlyerHistory([id], settings),
+    getFlyerHistory([id], settings, 52),
   ]);
+  const recent = recentOnly(history);
   return {
     ...pricing,
     packSizes: packSizes.map((p) => ({ id: p.id, storeName: p.store.name, quantity: p.quantity, unit: p.unit })),
     onList: onList !== null,
     otherProducts: others,
     rejected: rejected.map((r) => r.flyerKey),
-    flyerHistory: history.byProduct.get(id) ?? [],
-    historyNote: noteFor(history, id, pricing.kind, pricing.packSize, pricing.best),
+    flyerHistory: recent.byProduct.get(id) ?? [],
+    historyNote: noteFor(recent, id, pricing.kind, pricing.packSize, pricing.best),
+    insights: itemInsights(pricing, history),
   };
 }
 

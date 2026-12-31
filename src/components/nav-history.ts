@@ -75,6 +75,7 @@ export function pageLabel(path: string): string {
   if (path === "/specials") return "Specials";
   if (path === "/log") return "Log price";
   if (path === "/trips") return "Trips";
+  if (path === "/reports") return "Reports";
   if (path === "/settings") return "Settings";
   return "Back";
 }
