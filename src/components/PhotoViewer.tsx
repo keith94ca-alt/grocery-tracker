@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { specialEnds } from "@/core/dates";
 import { formatCents } from "@/core/prices";
-import { DealPhoto, StoreIcon } from "./ui";
+import { BTN, DealPhoto, SignPrice, StoreIcon } from "./ui";
 
 export interface DealInfo {
   storeName: string;
@@ -40,7 +40,7 @@ export function PhotoButton({
     <DealButton src={src} info={info} label={`Show the ${info.storeName} flyer photo bigger`} className="block shrink-0 text-left">
       <DealPhoto src={src} className={className}>
         {children}
-        <span aria-hidden className="absolute right-1 bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-ink/60 text-white">
+        <span aria-hidden className="absolute right-1.5 bottom-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-plum/80 text-white">
           <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
             <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
           </svg>
@@ -114,7 +114,7 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
   };
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${info.storeName} flyer photo`} className="fixed inset-0 z-[60] flex flex-col bg-ink/90" onClick={close}>
+    <div role="dialog" aria-modal="true" aria-label={`${info.storeName} flyer photo`} className="fixed inset-0 z-[60] flex flex-col bg-plum/95" onClick={close}>
       <div className="flex justify-end p-3 pt-[max(env(safe-area-inset-top),12px)]">
         <button ref={closeRef} type="button" onClick={close} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
@@ -123,21 +123,23 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-4 pb-[max(env(safe-area-inset-bottom),16px)]">
-        <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white" onClick={(e) => e.stopPropagation()}>
+        <div className="animate-rise w-full max-w-md overflow-hidden rounded-[26px] bg-white shadow-lift" onClick={(e) => e.stopPropagation()}>
           {/* eslint-disable-next-line @next/next/no-img-element -- signed Flipp CDN photo */}
           <img src={src} alt={info.name} referrerPolicy="no-referrer" className="max-h-[60dvh] w-full object-contain p-3" />
-          <div className="border-t border-line bg-card px-4 py-3">
-            <p className="flex items-center gap-2 font-semibold">
+          <div className="bg-card px-5 pb-5">
+            <p className="flex flex-wrap items-center gap-x-3">
+              <span className="tag-hole inline-flex max-w-full items-center gap-2.5 rounded-2xl bg-tag px-3.5 pt-1.5 pb-0.5 text-[42px] leading-[1.15] text-ink">
+                <SignPrice text={info.priceText} className={info.priceText.length > 14 ? "text-[24px]" : ""} />
+              </span>
+              {info.regularCents ? <span className="text-[15px] text-muted">reg {formatCents(info.regularCents)}</span> : null}
+            </p>
+            <p className="mt-2.5 text-[17px] leading-snug font-bold">{info.name}</p>
+            <p className="mt-1.5 flex items-center gap-2 text-[15px] font-semibold">
               <StoreIcon name={info.storeName} logo={info.storeLogo} size="sm" />
               <span className="truncate">{info.storeName}</span>
             </p>
-            <p className="mt-1 text-[18px] font-bold">
-              {info.priceText}
-              {info.regularCents ? <span className="ml-2 text-[13px] font-normal text-muted">reg {formatCents(info.regularCents)}</span> : null}
-            </p>
-            <p className="text-[13px] text-muted">{info.name}</p>
             {(info.saleStory || info.validTo) && (
-              <p className="mt-1 text-[12px] text-muted">
+              <p className="mt-1 text-[14px] text-muted">
                 {info.saleStory}
                 {info.saleStory && info.validTo && " · "}
                 {info.validTo && specialEnds(info.validTo)}
@@ -148,7 +150,7 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
                 href={info.flippUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-xl bg-ink text-[14px] font-semibold text-white active:opacity-80"
+                className={`${BTN} mt-4 w-full`}
               >
                 Open in Flipp
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

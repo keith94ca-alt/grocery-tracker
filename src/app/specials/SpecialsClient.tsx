@@ -5,14 +5,14 @@ import { useEffect, useState, useTransition } from "react";
 import { callAction } from "@/app/call-action";
 import { addToListAction } from "@/app/actions";
 import { refreshFlyersAction } from "@/app/settings/actions";
-import { BTN_SMALL, LINK_BUTTON } from "@/components/ui";
+import { BAR_BUTTON, BAR_INPUT, BTN_SMALL, LINK_BUTTON, PLUM_BAR } from "@/components/ui";
 
 export function AddButton({ name, onList }: { name: string; onList: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [added, setAdded] = useState(onList);
   const [failed, setFailed] = useState(false);
-  if (added) return <span className="text-[11px] font-semibold text-muted">✓ on list</span>;
+  if (added) return <span className="inline-flex h-9 items-center text-[13px] font-bold whitespace-nowrap text-muted">✓ on list</span>;
   return (
     <button
       type="button"
@@ -46,19 +46,19 @@ export function SearchBox({ initial }: { initial: string }) {
         const t = q.trim();
         start(() => router.push(t ? `/specials?q=${encodeURIComponent(t)}` : "/specials"));
       }}
-      className="sticky top-0 z-30 -mx-4 mb-4 flex gap-2 bg-paper px-4 pt-1 pb-2"
+      className={`${PLUM_BAR} flex gap-2`}
     >
       <input
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Any item: compare stores, check a price"
+        placeholder="Find any item…"
         aria-label="Search this week's flyers"
         enterKeyHint="search"
         autoComplete="off"
-        className="h-12 min-w-0 flex-1 rounded-xl border border-line bg-card px-4 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink"
+        className={BAR_INPUT}
       />
-      <button type="submit" disabled={pending} className="h-12 min-w-20 rounded-xl bg-ink px-4 text-sm font-semibold text-white active:opacity-80 disabled:opacity-60">
+      <button type="submit" disabled={pending} className={BAR_BUTTON}>
         {pending ? "…" : "Search"}
       </button>
     </form>
@@ -81,7 +81,7 @@ export function RefreshButton() {
   const [msg, setMsg] = useState<string | null>(null);
   return (
     <span className="flex items-center gap-2">
-      {msg && <span className="text-[11px] text-muted">{msg}</span>}
+      {msg && <span className="text-[13px] text-muted">{msg}</span>}
       <button
         type="button"
         className={LINK_BUTTON}

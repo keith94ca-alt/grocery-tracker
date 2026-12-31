@@ -123,7 +123,7 @@ export function useSuggest({
   };
 
   const list = shown ? (
-    <ul ref={listRef} id={`${id}-list`} role="listbox" className="mt-1 overflow-hidden rounded-xl border border-line bg-card shadow-sm">
+    <ul ref={listRef} id={`${id}-list`} role="listbox" className="mt-1.5 overflow-hidden rounded-2xl border border-line bg-card text-ink shadow-lift">
       {matches.map((o, i) => (
         <li
           key={o}
@@ -134,7 +134,7 @@ export function useSuggest({
           onPointerDown={(e) => e.preventDefault()}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => pick(o)}
-          className={`flex min-h-11 cursor-pointer items-center border-line px-4 text-[15px] [&:not(:first-child)]:border-t ${i === active ? "bg-chip" : "active:bg-chip"}`}
+          className={`flex min-h-12 cursor-pointer items-center border-line px-4 text-[16px] font-semibold [&:not(:first-child)]:border-t ${i === active ? "bg-chip" : "active:bg-chip"}`}
         >
           {o}
         </li>

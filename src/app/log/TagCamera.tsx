@@ -66,11 +66,11 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
     e.target.value = "";
     if (f) void read(f);
   };
-  const button = "flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-ink/40 bg-card text-[14px] font-semibold active:bg-chip disabled:opacity-60";
+  const button = "flex h-[3.25rem] items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-plum/40 bg-paper text-[15px] font-bold text-plum active:bg-chip disabled:opacity-60";
 
   return (
     <div>
-      <p className="mb-1.5 text-[12px] font-semibold text-muted">{busy ? "Reading the label…" : "Price label (meat, deli): fill this in from a photo"}</p>
+      <p className="mb-1.5 text-[14px] font-bold">{busy ? "Reading the label…" : "Fill this in from the price label (meat, deli)"}</p>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         <button type="button" disabled={busy} onClick={() => camera.current?.click()} className={button}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -90,7 +90,7 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
       <input ref={camera} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-label="Photo of the price label" onChange={pick} />
       {/* no capture attribute: the phone offers its gallery and files */}
       <input ref={gallery} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Upload a photo of the price label" onChange={pick} />
-      {error && <p className="mt-1 text-[12px] text-bad">{error}</p>}
+      {error && <p className="mt-1.5 text-[14px] font-semibold text-bad">{error}</p>}
     </div>
   );
 }

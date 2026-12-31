@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Empty, Note, PageHeader, Section } from "@/components/ui";
+import { Card, Empty, Note, PageHeader, Section, StoreIcon } from "@/components/ui";
 import { formatDate, specialEnds } from "@/core/dates";
 import { findLogo } from "@/core/store-icons";
 import { getStoreLogos } from "@/server/flyers";
@@ -21,21 +21,21 @@ export default async function StoreSpecialsPage({ params }: { params: Promise<{ 
     getStoreFlyer(storeName, settings.postalCode).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
   ]);
   const name = flyer instanceof Error || !flyer ? storeName : flyer.storeName;
-  const logo = (flyer && !(flyer instanceof Error) && flyer.logo) || findLogo(logos, storeName);
+  const logo = findLogo(logos, storeName) ?? ((flyer && !(flyer instanceof Error) && flyer.logo) || null);
   const pref = settings.unitPref;
   const good = ours.filter((r) => r.best.judgement.verdict === "good");
   const rest = ours.filter((r) => r.best.judgement.verdict !== "good");
 
   return (
     <>
-      <PageHeader back="/specials" eyebrow={flyer && !(flyer instanceof Error) ? validity(flyer) : "This week's flyer"} title={name} />
+      <PageHeader back="/specials" icon={<StoreIcon name={name} logo={logo} size="lg" />} eyebrow={flyer && !(flyer instanceof Error) ? validity(flyer) : "This week's flyer"} title={name} />
 
       {ours.length > 0 && (
         <Section title={`Things you buy · ${ours.length}`}>
           {good.length > 0 && (
             <div className="mb-3 grid grid-cols-2 gap-3">
-              {good.map((r) => (
-                <DealCard key={r.productId} row={r} pref={pref} />
+              {good.map((r, i) => (
+                <DealCard key={r.productId} row={r} pref={pref} feature={i === 0 || (i === good.length - 1 && good.length % 2 === 0)} />
               ))}
             </div>
           )}
@@ -58,7 +58,7 @@ export default async function StoreSpecialsPage({ params }: { params: Promise<{ 
           <StoreFlyerGrid items={flyer.items} storeName={name} storeLogo={logo} />
         )}
       </Section>
-      <p className="mt-2 text-[12px] leading-snug text-muted">
+      <p className="mt-2 text-[13.5px] leading-snug text-muted">
         Tap a photo to see it bigger and open it in Flipp. <Link href="/specials" className="underline underline-offset-2">All stores</Link>
       </p>
     </>

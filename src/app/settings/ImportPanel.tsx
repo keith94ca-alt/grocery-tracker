@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { BTN_SECONDARY } from "@/components/ui";
 
 interface Report {
   products: number;
@@ -42,7 +43,7 @@ export default function ImportPanel({ hasData }: { hasData: boolean }) {
 
   return (
     <div className="px-4 py-4">
-      <p className="text-[13px] leading-snug text-muted">
+      <p className="text-[14px] leading-snug text-muted">
         Copies items, prices you paid, stores and the shopping list from the v1 app. v1&apos;s data is only read,
         never changed.
       </p>
@@ -50,13 +51,13 @@ export default function ImportPanel({ hasData }: { hasData: boolean }) {
         type="button"
         disabled={busy}
         onClick={() => run(hasData)}
-        className="mt-3 h-11 w-full rounded-xl bg-ink text-sm font-semibold text-white disabled:opacity-50"
+        className={`${BTN_SECONDARY} mt-3 w-full`}
       >
         {busy ? "Importing…" : hasData ? "Replace with v1 data" : "Import from v1"}
       </button>
-      {error && <p className="mt-3 rounded-xl bg-bad-bg px-3 py-2 text-[13px] text-bad">{error}</p>}
+      {error && <p className="mt-3 rounded-xl bg-bad-bg px-3 py-2 text-[14px] text-bad">{error}</p>}
       {report && (
-        <div className="mt-3 space-y-2 text-[13px]">
+        <div className="mt-3 space-y-2 text-[14px]">
           <p className="rounded-xl bg-good-bg px-3 py-2 text-good">
             Imported {report.products} items, {report.prices} prices, {report.stores} stores and {report.listItems} list
             items.

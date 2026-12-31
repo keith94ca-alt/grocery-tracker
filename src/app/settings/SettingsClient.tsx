@@ -40,9 +40,9 @@ export function VerdictForm({ windowMonths, sameBand }: { windowMonths: number; 
     setSaved(false);
     run(() => setVerdictSettingsAction(m, b), () => setSaved(true));
   };
-  const select = "h-9 rounded-lg border border-line bg-card px-2";
+  const select = "h-11 shrink-0 rounded-xl border-[1.5px] border-[#b9a9b5] bg-card px-2.5 text-[16px] font-semibold";
   return (
-    <div className="space-y-3 text-[14px]">
+    <div className="space-y-3 text-[15px]">
       <label className="flex items-center justify-between gap-3">
         <span>Usual price = lowest regular price paid in the last</span>
         <select name="windowMonths" value={months} disabled={pending} onChange={(e) => save(Number(e.target.value), band)} className={select}>
@@ -63,7 +63,7 @@ export function VerdictForm({ windowMonths, sameBand }: { windowMonths: number; 
           ))}
         </select>
       </label>
-      <p className={`text-[12px] ${error ? "text-bad" : "text-muted"}`} aria-live="polite">
+      <p className={`text-[14px] ${error ? "text-bad" : "text-muted"}`} aria-live="polite">
         {error ?? (pending ? "Saving…" : saved ? "Saved. Prices are judged with this now." : "Changes save as soon as you pick.")}
       </p>
     </div>
@@ -81,14 +81,14 @@ export function PostalCodeForm({ current }: { current: string }) {
         run(() => setPostalCodeAction(value));
       }}
     >
-      <label className="text-[13px] text-muted" htmlFor="postal">
+      <label className="text-[14px] text-muted" htmlFor="postal">
         Postal code
       </label>
-      <input id="postal" className={`${INPUT} h-9 w-28 uppercase`} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="postal-code" />
+      <input id="postal" className={`${INPUT} h-11! w-32! uppercase`} value={value} onChange={(e) => setValue(e.target.value)} autoComplete="postal-code" />
       <button className={BTN_SMALL} disabled={pending}>
         Save
       </button>
-      {error && <span className="text-[12px] text-bad">{error}</span>}
+      {error && <span className="text-[14px] text-bad">{error}</span>}
     </form>
   );
 }
@@ -107,16 +107,16 @@ export function FlyerStores({
   if (merchants.length === 0) return null;
   return (
     <details>
-      <summary className="cursor-pointer text-[13px] font-semibold">
+      <summary className="cursor-pointer text-[14px] font-semibold">
         Stores to show: {included.length} of {merchants.length}
         {custom ? "" : " (grocery stores)"}
       </summary>
       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
         {merchants.map(({ name: m, logo }) => (
-          <label key={m} className="flex items-center gap-2 py-1 text-[13px]">
+          <label key={m} className="flex min-h-10 items-center gap-2 py-1 text-[14px]">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-[#1a1916]"
+              className="h-5 w-5 shrink-0 accent-plum"
               checked={chosen.has(m)}
               onChange={(e) => {
                 const next = new Set(chosen);
@@ -131,7 +131,7 @@ export function FlyerStores({
         ))}
       </div>
       <div className="mt-2 flex gap-2">
-        <button type="button" className={`${BTN_SMALL} bg-ink text-white`} disabled={pending || chosen.size === 0} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
+        <button type="button" className={`${BTN_SMALL} bg-plum! text-white!`} disabled={pending || chosen.size === 0} onClick={() => run(() => setFlyerStoresAction([...chosen]))}>
           Save stores
         </button>
         {custom && (
@@ -140,8 +140,8 @@ export function FlyerStores({
           </button>
         )}
       </div>
-      {chosen.size === 0 && <p className="mt-1 text-[12px] text-muted">Pick at least one store.</p>}
-      {error && <p className="mt-1 text-[12px] text-bad">{error}</p>}
+      {chosen.size === 0 && <p className="mt-1 text-[14px] text-muted">Pick at least one store.</p>}
+      {error && <p className="mt-1 text-[14px] text-bad">{error}</p>}
     </details>
   );
 }
@@ -159,7 +159,7 @@ export function StoreEditor({
   const [into, setInto] = useState("");
   if (!open) {
     return (
-      <button type="button" className="h-8 px-2 text-[12px] font-semibold text-muted" onClick={() => setOpen(true)}>
+      <button type="button" className="h-11 px-2 text-[15px] font-bold text-plum" onClick={() => setOpen(true)}>
         Edit
       </button>
     );
@@ -173,15 +173,15 @@ export function StoreEditor({
           run(() => renameStoreAction(store.id, name), () => setOpen(false));
         }}
       >
-        <input className={`${INPUT} h-9`} value={name} onChange={(e) => setName(e.target.value)} aria-label="Store name" />
+        <input className={`${INPUT} h-11!`} value={name} onChange={(e) => setName(e.target.value)} aria-label="Store name" />
         <button className={BTN_SMALL} disabled={pending}>
           Rename
         </button>
       </form>
-      <label className="flex items-start gap-3 rounded-xl bg-chip px-3 py-2.5 text-[13px]">
+      <label className="flex items-start gap-3 rounded-xl bg-chip px-3 py-2.5 text-[14px]">
         <input
           type="checkbox"
-          className="mt-0.5 h-5 w-5 shrink-0 accent-[#1a1916]"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-plum"
           checked={!store.local}
           disabled={pending}
           onChange={(e) => run(() => setStoreLocalAction(store.id, !e.target.checked))}
@@ -193,7 +193,7 @@ export function StoreEditor({
       </label>
       {others.length > 0 && (
         <div className="flex gap-2">
-          <select className={`${INPUT} h-9`} value={into} onChange={(e) => setInto(e.target.value)} aria-label="Merge into">
+          <select className={`${INPUT} h-11!`} value={into} onChange={(e) => setInto(e.target.value)} aria-label="Merge into">
             <option value="">Merge into…</option>
             {others.map((o) => (
               <option key={o.id} value={o.id}>
@@ -217,13 +217,13 @@ export function StoreEditor({
       )}
       <div className="flex justify-between">
         {store.prices === 0 ? (
-          <button type="button" className="text-[12px] font-semibold text-bad" disabled={pending} onClick={() => run(() => deleteStoreAction(store.id))}>
+          <button type="button" className="text-[14px] font-semibold text-bad" disabled={pending} onClick={() => run(() => deleteStoreAction(store.id))}>
             Delete store
           </button>
         ) : (
           <span />
         )}
-        <button type="button" className="text-[12px] font-semibold text-muted" onClick={() => setOpen(false)}>
+        <button type="button" className="text-[14px] font-semibold text-muted" onClick={() => setOpen(false)}>
           Done
         </button>
       </div>
@@ -281,7 +281,7 @@ export function RestorePanel({ now, last }: { now: Counts; last: (Counts & { whe
 
   return (
     <div className="space-y-2 px-4 py-3">
-      <label className={`flex h-11 items-center justify-center text-[13px] font-semibold text-muted ${busy ? "opacity-50" : "cursor-pointer underline-offset-2 active:underline"}`}>
+      <label className={`flex h-11 items-center justify-center text-[14px] font-semibold text-muted ${busy ? "opacity-50" : "cursor-pointer underline-offset-2 active:underline"}`}>
         {busy ? "Working…" : "Restore from a backup file…"}
         <input
           type="file"
@@ -299,7 +299,7 @@ export function RestorePanel({ now, last }: { now: Counts; last: (Counts & { whe
         <button
           type="button"
           disabled={busy}
-          className="min-h-11 w-full text-center text-[12px] text-muted disabled:opacity-50"
+          className="min-h-11 w-full text-center text-[14px] text-muted disabled:opacity-50"
           onClick={() => {
             if (confirm(`Put back what was here before the last restore or import (${describe(last)})?`)) void send("/api/backup/undo", "{}");
           }}

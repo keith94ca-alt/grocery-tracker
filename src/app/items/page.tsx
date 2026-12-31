@@ -2,6 +2,7 @@ import { AwayTag, Card, Chevron, DealPhoto, Empty, PageHeader, Row, Section, Sto
 import { categoryOrder } from "@/core/categories";
 import { formatDate } from "@/core/dates";
 import { nameKey } from "@/core/names";
+import { formatUnitPrice } from "@/core/prices";
 import { getProductSummaries } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import ItemsFilter from "./ItemsFilter";
@@ -16,7 +17,7 @@ export default async function ItemsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="What we buy" title="Items" />
+      <PageHeader open={products.length > 0} eyebrow={products.length > 0 ? `${products.length} things we buy` : undefined} title="Items" />
       {products.length === 0 ? (
         <Empty>No items yet. Add one to the shopping list or log a price.</Empty>
       ) : (
@@ -26,34 +27,47 @@ export default async function ItemsPage() {
               <Card>
                 {byCategory.get(cat)!.map((p) => (
                   <Row key={p.productId} href={`/items/${p.productId}`} className="data-item">
+                    {p.best?.imageUrl ? (
+                      <DealPhoto src={p.best.imageUrl} className="h-14 w-14 rounded-2xl ring-1 ring-line" />
+                    ) : (
+                      <span aria-hidden className="display flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-chip text-[24px] text-plum/45">
+                        {p.name.trim().charAt(0).toUpperCase()}
+                      </span>
+                    )}
                     <div className="min-w-0 flex-1" data-name={nameKey(p.name)}>
-                      <p className="truncate font-semibold">{p.name}</p>
+                      <p className="flex items-start gap-2">
+                        <span className="line-clamp-2 min-w-0 flex-1 text-[17px] leading-tight font-bold">{p.name}</span>
+                        {p.best && <VerdictPill verdict={p.best.judgement.verdict} delta={p.best.judgement.delta} />}
+                      </p>
                       {p.baseline ? (
-                        <p className="truncate text-[12px] text-muted">
-                          Usual <UnitPrice price={p.baseline} pref={settings.unitPref} /> · {p.baseline.storeName}
+                        <p className="mt-0.5 truncate text-[14px] text-muted">
+                          Usual{" "}
+                          <span className="text-ink">
+                            <UnitPrice price={p.baseline} pref={settings.unitPref} />
+                          </span>{" "}
+                          · {p.baseline.storeName}
                           {p.baseline.stale && ` · ${formatDate(p.baseline.paidOn)}`}
                         </p>
                       ) : p.latest ? (
-                        <p className="truncate text-[12px] text-muted">
-                          Paid <UnitPrice price={p.latest} pref={settings.unitPref} /> · {p.latest.storeName}
+                        <p className="mt-0.5 truncate text-[14px] text-muted">
+                          Paid{" "}
+                          <span className="text-ink">
+                            <UnitPrice price={p.latest} pref={settings.unitPref} />
+                          </span>{" "}
+                          · {p.latest.storeName}
                           {!p.latest.local && <AwayTag />}
                         </p>
                       ) : (
-                        <p className="text-[12px] text-muted">No price paid yet</p>
+                        !p.best && <p className="mt-0.5 text-[14px] text-muted">No price paid yet</p>
                       )}
                       {p.best && (
-                        <p className="truncate text-[12px]">
-                          <StoreIcon name={p.best.storeName} logo={p.best.storeLogo} size="xs" className="mr-1 -mt-0.5" />
-                          This week: {p.best.storeName} <UnitPrice price={p.best.price} pref={settings.unitPref} />
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[14px]">
+                          <StoreIcon name={p.best.storeName} logo={p.best.storeLogo} size="xs" />
+                          <span className="narrow min-w-0 truncate">This week at {p.best.storeName}</span>
+                          <span className="narrow shrink-0 font-bold">{formatUnitPrice(p.best.price, settings.unitPref).primary}</span>
                         </p>
                       )}
                     </div>
-                    {p.best && (
-                      <>
-                        <DealPhoto src={p.best.imageUrl} className="h-10 w-10 rounded-lg ring-1 ring-line" />
-                        <VerdictPill verdict={p.best.judgement.verdict} delta={p.best.judgement.delta} />
-                      </>
-                    )}
                     <Chevron />
                   </Row>
                 ))}

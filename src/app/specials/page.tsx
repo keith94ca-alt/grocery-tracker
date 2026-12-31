@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { Card, Chevron, Empty, Ends, LINK_BUTTON, Note, PageHeader, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { Card, Chevron, Empty, Ends, LINK_BUTTON, Note, OtherUnit, PageHeader, PriceTag, RegularPrice, Row, Section, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import { guessCategory } from "@/core/categories";
 import { type Ranked, nextStore } from "@/core/compare";
 import { formatDate } from "@/core/dates";
@@ -28,7 +28,7 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
     const search = await searchFlyers(q, settings);
     return (
       <>
-        <PageHeader eyebrow="This week's flyers" title="Specials" />
+        <PageHeader open eyebrow="This week's flyers" title="Specials" />
         <SearchBox key={q} initial={q} />
         <SearchResults search={search} typed={q} pref={pref} verdict={settings.verdict} />
       </>
@@ -38,28 +38,18 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
   const [{ good, other, status }, logos] = await Promise.all([getSpecialsView(settings), getStoreLogos()]);
   return (
     <>
-      <PageHeader eyebrow={`Week of ${formatDate(status.weekStart)}`} title="Specials" />
+      <PageHeader open eyebrow={`Week of ${formatDate(status.weekStart)} · ${status.items.toLocaleString("en-CA")} flyer items`} title="Specials" />
       <SearchBox key="" initial="" />
-      <p className="mb-4 text-[12px] leading-snug text-muted">
-        Search anything, even what you don&apos;t usually buy, to see which store is cheapest and check a shelf price.
-        Below: this week&apos;s Flipp flyers near {status.postalCode.slice(0, 3)} {status.postalCode.slice(3)} for the
-        things you buy, compared with what you usually pay. {status.items} flyer items from {status.included.length} stores.
-        {status.failedSearches > 0 && ` ${status.failedSearches} searches failed and will be retried.`}
-      </p>
 
       {status.included.length > 0 && (
-        <nav aria-label="Browse a store's flyer" className="mb-5">
-          <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Browse a store&apos;s flyer</h2>
-          {/* wrapped, not a sideways scroll: a hidden scroll row looked like only five stores (and can't be scrolled with a mouse) */}
-          <div className="flex flex-wrap gap-1.5">
+        <nav aria-label="Browse a store's flyer" className="mb-7">
+          <h2 className="mb-3 text-[18px] font-bold">Browse a store&apos;s flyer</h2>
+          {/* a grid, not a sideways scroll: a hidden scroll row looked like only five stores (and can't be scrolled with a mouse) */}
+          <div className="grid grid-cols-5 gap-x-1.5 gap-y-3 sm:grid-cols-6">
             {[...status.included].sort((a, b) => a.localeCompare(b)).map((s) => (
-              <Link
-                key={s}
-                href={`/specials/${encodeURIComponent(s)}`}
-                className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-card pr-3 pl-1 text-[12px] font-semibold whitespace-nowrap active:bg-chip"
-              >
-                <StoreIcon name={s} logo={findLogo(logos, s)} size="sm" />
-                {s}
+              <Link key={s} href={`/specials/${encodeURIComponent(s)}`} className="flex min-w-0 flex-col items-center gap-1.5 transition-transform active:scale-95">
+                <StoreIcon name={s} logo={findLogo(logos, s)} size="lg" className="shadow-card" />
+                <span className="narrow line-clamp-2 w-full text-center text-[13px] leading-[1.15] font-semibold [overflow-wrap:anywhere]">{s}</span>
               </Link>
             ))}
           </div>
@@ -84,8 +74,8 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
           </Empty>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {good.map((r) => (
-              <DealCard key={r.productId} row={r} pref={pref} />
+            {good.map((r, i) => (
+              <DealCard key={r.productId} row={r} pref={pref} feature={i === 0 || (i === good.length - 1 && good.length % 2 === 0)} />
             ))}
           </div>
         )}
@@ -98,12 +88,18 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
               <SpecialsItem key={r.productId} row={r} pref={pref} />
             ))}
           </Card>
-          <p className="mt-2 text-[12px] leading-snug text-muted">
+          <p className="mt-2.5 text-[13.5px] leading-snug text-muted">
             ≈ is about what you usually pay, + is more. ? means the flyer gives no size to compare; open the item to add
             one. New means you haven&apos;t logged a regular price yet.
           </p>
         </Section>
       )}
+
+      <p className="text-[13.5px] leading-snug text-muted">
+        Flipp flyers near {status.postalCode.slice(0, 3)} {status.postalCode.slice(3)}, from {status.included.length} stores. Good and
+        bad are judged against what you usually pay. Search finds anything, even what you don&apos;t usually buy.
+        {status.failedSearches > 0 && ` ${status.failedSearches} searches failed and will be retried.`}
+      </p>
     </>
   );
 }
@@ -161,7 +157,7 @@ function SearchResults({
               <ResultRow key={r.key} r={r} typed={typed} pref={pref} />
             ))}
           </Card>
-          <p className="mt-2 text-[12px] leading-snug text-muted">
+          <p className="mt-2.5 text-[13.5px] leading-snug text-muted">
             The flyer gives no {c.kind === "count" ? "count" : "weight or size"} for these, so they can&apos;t go in the list
             above.
           </p>
@@ -174,8 +170,8 @@ function SearchResults({
             {search.items.map((i) => (
               <Row key={i.id} href={`/items/${i.id}`}>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{i.name}</p>
-                  <p className="truncate text-[12px] text-muted">
+                  <p className="truncate text-[17px] font-bold">{i.name}</p>
+                  <p className="truncate text-[14px] text-muted">
                     {i.baseline ? (
                       <>
                         Usual <UnitPrice price={i.baseline} pref={pref} /> · {i.baseline.storeName}
@@ -199,7 +195,7 @@ function SearchResults({
               <ResultRow key={r.key} r={r} typed={typed} pref={pref} />
             ))}
           </Card>
-          <p className="mt-2 text-[12px] leading-snug text-muted">
+          <p className="mt-2.5 text-[13.5px] leading-snug text-muted">
             Flipp thought these were related, but the name isn&apos;t &ldquo;{typed}&rdquo;, so they&apos;re left out of
             the comparison.
           </p>
@@ -239,7 +235,7 @@ function Compare({
     >
       <Card>
         <div className="flex items-start gap-3 px-4 py-3">
-          <p className="min-w-0 flex-1 text-[13px] leading-snug">
+          <p className="min-w-0 flex-1 text-[15px] leading-snug">
             <b>{top.storeName}</b> is cheapest at{" "}
             <b>
               <UnitPrice price={top.price} pref={pref} />
@@ -266,7 +262,7 @@ function Compare({
           <CompareRow key={r.item.key} r={r} first={i === 0} typed={typed} pref={pref} />
         ))}
       </Card>
-      <p className="mt-2 text-[12px] leading-snug text-muted">
+      <p className="mt-2.5 text-[13.5px] leading-snug text-muted">
         Ranked {PER_LABEL[c.kind]}. Check the photos: bone-in, boneless and frozen can be on the same list. Tap a photo to
         see it bigger.
       </p>
@@ -277,28 +273,37 @@ function Compare({
 function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; first: boolean; typed: string; pref: UnitPreference }) {
   const it = r.item;
   return (
-    <div data-compare-row className={`flex gap-3 border-t border-line px-3 py-3 ${first ? "bg-good-bg/60" : ""}`}>
-      <PhotoButton src={it.imageUrl} info={dealInfo(it)} className={`${first ? "h-24 w-24" : "h-[4.5rem] w-[4.5rem]"} rounded-xl ring-1 ring-line`} />
+    <div data-compare-row className={`flex gap-3 border-t border-line p-3 ${first ? "bg-good-bg" : ""}`}>
+      <PhotoButton src={it.imageUrl} info={dealInfo(it)} className={`${first ? "h-28 w-28" : "h-[5.25rem] w-[5.25rem]"} rounded-2xl ring-1 ring-line`} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[14px] font-semibold">
+        <div className="flex items-center gap-1.5 text-[15px] font-bold">
           <StoreIcon name={it.storeName} logo={it.storeLogo} size="sm" />
-          <span className="truncate">{it.storeName}</span>
-        </p>
-        <p className={first ? "text-[17px]" : "text-[15px]"}>
-          <UnitPrice price={r.price} pref={pref} />
-        </p>
-        <p className="line-clamp-2 text-[12px] leading-snug text-muted">
+          <span className="min-w-0 flex-1 truncate">{it.storeName}</span>
+          <span data-rank className={`narrow shrink-0 text-[14px] font-extrabold ${first ? "rounded-lg bg-good px-2 py-0.5 text-white" : "text-muted"}`}>
+            {first ? "Cheapest" : `+${Math.round(r.vsCheapest * 100)}%`}
+          </span>
+        </div>
+        {first ? (
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2">
+            <PriceTag price={r.price} pref={pref} size="lg" />
+            <OtherUnit price={r.price} pref={pref} className="text-[15px]" />
+          </p>
+        ) : (
+          <p className="mt-0.5 text-[18px]">
+            <UnitPrice price={r.price} pref={pref} />
+          </p>
+        )}
+        <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-muted">
           <span className="font-semibold text-ink">{it.priceText}</span>
           {it.pack && ` for ${it.pack}`} · {it.name}
         </p>
-        <p className="flex flex-wrap gap-x-2 text-[12px]">
-          <Ends validTo={it.validTo} />
-          {it.regularCents && <RegularPrice priceCents={it.priceCents} regularCents={it.regularCents} />}
-        </p>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        <span data-rank className={`text-[13px] font-bold ${first ? "text-good" : "text-muted"}`}>{first ? "Cheapest" : `+${Math.round(r.vsCheapest * 100)}%`}</span>
-        <AddButton name={it.product?.name ?? typed} onList={it.product?.onList ?? false} />
+        <div className="mt-0.5 flex items-center gap-2">
+          <p className="flex min-w-0 flex-1 flex-wrap gap-x-2 text-[13px]">
+            <Ends validTo={it.validTo} />
+            {it.regularCents && <RegularPrice priceCents={it.priceCents} regularCents={it.regularCents} />}
+          </p>
+          <AddButton name={it.product?.name ?? typed} onList={it.product?.onList ?? false} />
+        </div>
       </div>
     </div>
   );
@@ -310,39 +315,37 @@ function dealInfo(r: FlyerSearchResult) {
 
 function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pref: UnitPreference }) {
   return (
-    <div className="flex gap-3 border-line px-3 py-3 [&:not(:first-child)]:border-t">
-      <PhotoButton
-        src={r.imageUrl}
-        info={dealInfo(r)}
-        className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
-      />
+    <div className="flex gap-3 border-line p-3 [&:not(:first-child)]:border-t">
+      <PhotoButton src={r.imageUrl} info={dealInfo(r)} className="h-[5.25rem] w-[5.25rem] rounded-2xl ring-1 ring-line" />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 font-semibold">
+        <div className="flex items-center gap-1.5 text-[15px] font-bold">
           <StoreIcon name={r.storeName} logo={r.storeLogo} size="sm" />
-          <span className="truncate">{r.storeName}</span>
+          <span className="min-w-0 flex-1 truncate">{r.storeName}</span>
+          {r.judgement && <VerdictPill verdict={r.judgement.verdict} delta={r.judgement.delta} />}
+        </div>
+        <p className="mt-0.5 text-[17px]">
+          <span className="narrow font-bold">{r.priceText}</span> <RegularPrice priceCents={r.priceCents} regularCents={r.regularCents} className="text-[13px] font-normal" />
         </p>
-        <p className="text-[13px] font-semibold">
-          {r.priceText} <RegularPrice priceCents={r.priceCents} regularCents={r.regularCents} className="text-[12px] font-normal" />
-        </p>
-        <p className="truncate text-[12px] text-muted">{r.name}</p>
-        <p className="text-[13px]">
-          <UnitPrice price={r.price} pref={pref} /> <Ends validTo={r.validTo} className="text-[11px]" />
-        </p>
-        {r.product && (
-          <Link href={`/items/${r.product.id}`} className="block truncate text-[12px] text-muted">
-            {r.judgement?.baseline ? (
-              <>
-                vs usual <UnitPrice price={r.judgement.baseline} pref={pref} /> at {r.judgement.baseline.storeName}
-              </>
-            ) : (
-              <>{r.product.name}: no usual price yet</>
+        <p className="line-clamp-2 text-[13px] leading-snug text-muted">{r.name}</p>
+        <div className="mt-0.5 flex items-end gap-2">
+          <div className="min-w-0 flex-1 text-[13.5px] leading-snug">
+            <p>
+              <UnitPrice price={r.price} pref={pref} /> <Ends validTo={r.validTo} />
+            </p>
+            {r.product && (
+              <Link href={`/items/${r.product.id}`} className="block text-muted">
+                {r.judgement?.baseline ? (
+                  <>
+                    usual <UnitPrice price={r.judgement.baseline} pref={pref} /> at {r.judgement.baseline.storeName}
+                  </>
+                ) : (
+                  <>{r.product.name}: no usual price yet</>
+                )}
+              </Link>
             )}
-          </Link>
-        )}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
-        {r.judgement && <VerdictPill verdict={r.judgement.verdict} delta={r.judgement.delta} />}
-        <AddButton name={r.product?.name ?? typed} onList={r.product?.onList ?? false} />
+          </div>
+          <AddButton name={r.product?.name ?? typed} onList={r.product?.onList ?? false} />
+        </div>
       </div>
     </div>
   );

@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/actions";
 import { callAction } from "@/app/call-action";
-import { BTN, BTN_SECONDARY, INPUT, LABEL, Note, StoreIcon, VerdictPill } from "@/components/ui";
+import { BTN_SECONDARY, BTN_TAG, Card, INPUT, LABEL, Note, PILL, PILL_OFF, PILL_ON, SignPrice, StoreIcon, VerdictPill } from "@/components/ui";
 import { localDate, specialEnds } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { matchesProduct } from "@/core/match";
 import { findByName, nameKey, storeKey } from "@/core/names";
-import { formatCents, formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
+import { formatCents, formatUnitPrice, formatUnitPriceInline, normalize, type UnitPreference } from "@/core/prices";
 import { type Amount, formatAmount, isAmount } from "@/core/quantity";
 import { unusualPrice } from "@/core/sanity";
 import type { TagResult } from "@/core/tag";
@@ -31,14 +31,14 @@ const PACK_UNITS: UnitCode[] = ["g", "kg", "lb", "oz", "mL", "L"];
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex gap-1 rounded-xl bg-chip p-1">
+    <div className="flex gap-1 rounded-2xl bg-chip p-1">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`h-9 min-w-0 flex-1 rounded-lg px-1 text-[13px] font-semibold ${o.value === value ? "bg-card text-ink shadow-sm" : "text-muted"}`}
+          className={`narrow h-11 min-w-0 flex-1 rounded-xl px-1 text-[15px] whitespace-nowrap transition-colors ${o.value === value ? "bg-plum font-bold text-white" : "font-semibold text-ink"}`}
         >
           {o.label}
         </button>
@@ -218,21 +218,22 @@ export default function LogForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-3.5">
       {initial.hint && <Note>{initial.hint}</Note>}
       {initial.offer && storeKey(storeName) !== storeKey(initial.offer.storeName) && (
         <button
           type="button"
-          className="block w-full rounded-xl bg-chip px-3 py-3 text-left text-[13px] leading-snug text-muted active:opacity-70"
+          className="block w-full rounded-2xl bg-tag px-4 py-3 text-left text-[15px] leading-snug text-ink active:opacity-80"
           onClick={() => {
             setStoreName(initial.offer!.storeName);
             setForm(initial.offer!.form);
             setIsSale(true);
           }}
         >
-          On special at {initial.offer.storeName}, {initial.offer.priceText}{initial.offer.validTo && <> ({specialEnds(initial.offer.validTo)})</>}. <b className="font-semibold text-ink underline underline-offset-2">Bought it there?</b>
+          On special at {initial.offer.storeName}, {initial.offer.priceText}{initial.offer.validTo && <> ({specialEnds(initial.offer.validTo)})</>}. <b className="font-bold underline underline-offset-2">Bought it there?</b>
         </button>
       )}
+      <Card className="space-y-4 p-4">
       <label className="block">
         <span className={LABEL}>Item</span>
         <input
@@ -247,14 +248,14 @@ export default function LogForm({
           required
         />
         {itemSuggest.list}
-        {productName.trim() && !product && <span className="mt-1 block text-[12px] text-muted">New item: it&apos;ll be added.</span>}
-        {product && nameKey(product.name) !== nameKey(productName) && <span className="mt-1 block text-[12px] text-muted">Saved under {product.name}.</span>}
+        {productName.trim() && !product && <span className="mt-1 block text-[14px] text-muted">New item: it&apos;ll be added.</span>}
+        {product && nameKey(product.name) !== nameKey(productName) && <span className="mt-1 block text-[14px] text-muted">Saved under {product.name}.</span>}
       </label>
 
       <div>
         <span className={LABEL}>Store</span>
         {recentStores.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5">
+          <div className="mb-2.5 flex flex-wrap gap-1.5">
             {recentStores.map((s) => {
               const on = storeKey(s.name) === storeKey(storeName);
               return (
@@ -265,9 +266,9 @@ export default function LogForm({
                     setStoreName(s.name);
                     prefill(productName, s.name);
                   }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[13px] font-semibold ${on ? "bg-ink text-white" : "bg-chip text-ink"}`}
+                  className={`${PILL} narrow h-10 gap-1.5 pr-3.5 pl-1.5 text-[15px] ${on ? PILL_ON : PILL_OFF}`}
                 >
-                  <StoreIcon name={s.name} logo={s.logo} size="sm" className="rounded-full" />
+                  <StoreIcon name={s.name} logo={s.logo} size="sm" className="rounded-full!" />
                   {s.name}
                 </button>
               );
@@ -286,9 +287,11 @@ export default function LogForm({
           required
         />
         {storeSuggest.list}
-        {store && !store.local && <span className="mt-1 block text-[12px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
+        {store && !store.local && <span className="mt-1 block text-[14px] text-muted">Out-of-town store: kept as a record, never your usual price.</span>}
       </div>
+      </Card>
 
+      <Card className="space-y-4 p-4">
       <TagCamera storeName={storeName} onRead={applyLabel} />
       {fromLabel && (
         <Note tone={fromLabel.warnings.length ? "bad" : undefined}>
@@ -311,7 +314,7 @@ export default function LogForm({
       <div>
         <span className={LABEL}>How is the price shown?</span>
         <Segmented value={form.mode} options={MODES} onChange={(mode) => set({ mode })} />
-        <p className="mt-1 text-[12px] text-muted">{MODES.find((m) => m.value === form.mode)?.hint}</p>
+        <p className="mt-1 text-[14px] text-muted">{MODES.find((m) => m.value === form.mode)?.hint}</p>
       </div>
 
       {form.mode === "multi" ? (
@@ -330,7 +333,7 @@ export default function LogForm({
         <label className="block">
           <span className={LABEL}>{form.mode === "total" ? "Price paid" : form.mode === "per" ? "Price" : "Price each"}</span>
           <input
-            className={`${INPUT} text-[20px] font-semibold`}
+            className={`${INPUT} price h-16! rounded-2xl! px-4! text-[32px]! placeholder:text-muted/60`}
             inputMode="decimal"
             value={form.price}
             onChange={(e) => set({ price: e.target.value })}
@@ -352,15 +355,15 @@ export default function LogForm({
           <span className={LABEL}>Weight or volume on the label</span>
           <div className="flex gap-2">
             <input className={INPUT} inputMode="decimal" value={form.amount ?? ""} onChange={(e) => set({ amount: e.target.value })} id="label-weight" placeholder="e.g. 2.905" aria-label="Weight or volume on the label" />
-            <select className={`${INPUT} w-24`} value={form.amountUnit ?? "kg"} onChange={(e) => set({ amountUnit: e.target.value as UnitCode })} aria-label="Unit">
+            <select className={`${INPUT} w-24! shrink-0`} value={form.amountUnit ?? "kg"} onChange={(e) => set({ amountUnit: e.target.value as UnitCode })} aria-label="Unit">
               {AMOUNT_UNITS.map((u) => (
                 <option key={u}>{u}</option>
               ))}
             </select>
           </div>
           {storeName.trim() && (
-            <label className="mt-2 flex items-center gap-2 text-[13px] text-muted">
-              <input type="checkbox" checked={rememberSize} onChange={(e) => setRememberSize(e.target.checked)} className="h-4 w-4 accent-[#1a1916]" />
+            <label className="mt-1 flex min-h-11 items-center gap-3 text-[14px] text-muted">
+              <input type="checkbox" checked={rememberSize} onChange={(e) => setRememberSize(e.target.checked)} className="h-5 w-5 shrink-0 accent-plum" />
               Same size every time at {storeName.trim()}: remember it
             </label>
           )}
@@ -372,14 +375,14 @@ export default function LogForm({
           <span className={LABEL}>Size of one (optional)</span>
           <div className="flex gap-2">
             <input className={INPUT} inputMode="decimal" value={packAmount} onChange={(e) => setPackAmount(e.target.value)} placeholder="e.g. 454" aria-label="Size of one" />
-            <select className={`${INPUT} w-24`} value={packUnit} onChange={(e) => setPackUnit(e.target.value as UnitCode)} aria-label="Unit">
+            <select className={`${INPUT} w-24! shrink-0`} value={packUnit} onChange={(e) => setPackUnit(e.target.value as UnitCode)} aria-label="Unit">
               {PACK_UNITS.map((u) => (
                 <option key={u}>{u}</option>
               ))}
             </select>
           </div>
-          {size && !size.ok && <p className="mt-1 text-[12px] text-bad">{size.error}</p>}
-          <p className="mt-1 text-[12px] text-muted">Lets it be compared per kg or L with other stores. Remembered for this store.</p>
+          {size && !size.ok && <p className="mt-1 text-[14px] text-bad">{size.error}</p>}
+          <p className="mt-1 text-[14px] text-muted">Lets it be compared per kg or L with other stores. Remembered for this store.</p>
         </div>
       )}
 
@@ -388,7 +391,7 @@ export default function LogForm({
           <span className={LABEL}>{asks === "each" ? "How many did you buy?" : "How much did you buy? (optional)"}</span>
           <span className="flex items-center gap-2">
             <input
-              className={`${INPUT} w-28`}
+              className={`${INPUT} w-24! shrink-0`}
               inputMode={asks === "each" ? "numeric" : "decimal"}
               value={boughtValue}
               onChange={(e) => setBoughtText((b) => ({ ...b, [asks]: e.target.value }))}
@@ -396,27 +399,30 @@ export default function LogForm({
             />
             {asks === "weight" && <span className="text-[14px] text-muted">{boughtUnit}</span>}
           </span>
-          <span className="mt-1 block text-[12px] text-muted">For the trip total. It doesn&apos;t change the price above.</span>
+          <span className="mt-1 block text-[14px] text-muted">For the trip total. It doesn&apos;t change the price above.</span>
         </label>
       )}
 
       {preview && (
-        <div className="flex items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-line">
+        <div className="flex items-center gap-3 rounded-2xl bg-chip px-4 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-semibold">{formatUnitPriceInline(preview, unitPref)}</p>
+            <p>
+              <SignPrice text={formatUnitPrice(preview, unitPref).primary} className="text-[28px] leading-none" />
+              {formatUnitPrice(preview, unitPref).secondary && <span className="narrow font-semibold text-muted"> ({formatUnitPrice(preview, unitPref).secondary})</span>}
+            </p>
             {verdict?.baseline ? (
-              <p className="text-[12px] text-muted">
+              <p className="mt-0.5 text-[14px] text-muted">
                 vs usual {formatUnitPriceInline(verdict.baseline, unitPref)} at {verdict.baseline.storeName}
               </p>
             ) : (
-              <p className="text-[12px] text-muted">{isSale ? "A sale price is kept as a record, not as your usual price" : product ? "First regular price for this item" : ""}</p>
+              <p className="mt-0.5 text-[14px] text-muted">{isSale ? "A sale price is kept as a record, not as your usual price" : product ? "First regular price for this item" : ""}</p>
             )}
           </div>
           {verdict && <VerdictPill verdict={verdict.verdict} delta={verdict.delta} />}
         </div>
       )}
       {tripCents !== null && (
-        <p className="px-1 text-[13px] leading-snug text-muted">
+        <p className="px-1 text-[15px] leading-snug text-muted">
           This trip: <b className="font-semibold text-ink">{formatCents(tripCents)}</b>
           {bought && (bought.unit !== "each" || bought.quantity > 1) && ` for ${formatAmount(bought)}`}
           {expected &&
@@ -426,7 +432,10 @@ export default function LogForm({
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      </Card>
+
+      <Card className="space-y-4 p-4">
+      <div className="grid grid-cols-2 gap-2.5">
         <div>
           <span className={LABEL}>Price type</span>
           <Segmented
@@ -448,12 +457,13 @@ export default function LogForm({
         <span className={LABEL}>Note (optional)</span>
         <input className={INPUT} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. family pack" maxLength={500} />
       </label>
+      </Card>
 
-      {!built.ok && form.price.trim() && (form.amount?.trim() || form.mode !== "total") && <p className="text-[12px] text-bad">{built.error}</p>}
+      {!built.ok && form.price.trim() && (form.amount?.trim() || form.mode !== "total") && <p className="text-[14px] text-bad">{built.error}</p>}
       {askNow && <Note tone="bad">{question}</Note>}
       {error && <Note tone="bad">{error}</Note>}
 
-      <button type="submit" className={`${BTN} h-12 w-full text-[15px]`} disabled={pending}>
+      <button type="submit" className={`${BTN_TAG} w-full`} disabled={pending}>
         {pending
           ? "Saving…"
           : askNow
@@ -476,7 +486,7 @@ export default function LogForm({
           <button type="button" onClick={() => skip("bought")} className={BTN_SECONDARY} disabled={pending}>
             Bought, don&apos;t log
           </button>
-          <p className="col-span-2 text-center text-[11px] text-muted">&ldquo;Didn&apos;t buy it&rdquo; puts it back on the list.</p>
+          <p className="col-span-2 text-center text-[13px] text-muted">&ldquo;Didn&apos;t buy it&rdquo; puts it back on the list.</p>
         </div>
       )}
       {initial.editId && (

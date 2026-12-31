@@ -16,7 +16,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm print:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(61_15_55/0.5)] print:hidden"
     >
       <ul className="mx-auto grid max-w-xl grid-cols-5">
         {TABS.map((tab) => {
@@ -26,22 +26,26 @@ export default function BottomNav() {
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-1 whitespace-nowrap text-[11px] font-semibold tracking-tight ${
-                  active ? "text-ink" : "text-muted"
+                className={`group flex [font-stretch:80%] h-[4.25rem] flex-col items-center justify-end gap-1 pb-2 text-[13px] whitespace-nowrap ${
+                  active ? "font-bold text-plum" : "font-semibold text-muted"
                 }`}
               >
                 {tab.primary ? (
-                  <span className={`flex h-7 w-7 items-center justify-center rounded-full ${active ? "bg-ink text-white" : "bg-tag text-ink"}`}>
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden>
+                  <span
+                    className={`-mt-5 flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full bg-tag text-ink shadow-lift ring-4 transition-transform group-active:scale-90 ${active ? "ring-plum" : "ring-card"}`}
+                  >
+                    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.8} strokeLinecap="round" aria-hidden>
                       <path d={tab.icon} />
                     </svg>
                   </span>
                 ) : (
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={active ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d={tab.icon} />
-                  </svg>
+                  <span className={`flex h-8 w-14 items-center justify-center rounded-full transition-colors ${active ? "bg-plum text-white" : "group-active:bg-chip"}`}>
+                    <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" fill="none" stroke="currentColor" strokeWidth={2.1} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={tab.icon} />
+                    </svg>
+                  </span>
                 )}
-                <span className={tab.primary ? "-mt-0.5" : ""}>{tab.label}</span>
+                <span>{tab.label}</span>
               </Link>
             </li>
           );

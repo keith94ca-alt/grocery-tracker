@@ -69,5 +69,5 @@ export function specialEnds(validTo: string | null | undefined, today: string = 
   if (days === 0) return "last day";
   if (days === 1) return "1 day left";
   if (days <= 6) return `${days} days left`;
-  return `until ${formatDate(end, today)}`;
+  return `until ${formatDate(end, end)}`; // no year: flyers only run a few weeks
 }

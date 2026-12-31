@@ -1,21 +1,33 @@
 @import "tailwindcss";
 
+/*
+ * The look: supermarket shelf tags. A plum header, white cards, and prices set
+ * like store signage on yellow tags. Light on purpose: it's read in sunlight
+ * and under store lighting, so text stays near-black on near-white
+ * (7:1 contrast or better for nearly everything read in a store).
+ */
 @theme {
-  --color-paper: #f7f4ee;
+  --color-paper: #f5f1f4;
   --color-card: #ffffff;
-  --color-ink: #1a1916;
-  --color-muted: #6e6a62;
-  --color-line: #e7e2d9;
-  --color-chip: #efebe3;
+  --color-ink: #1c0f1a;
+  --color-muted: #51434e;
+  --color-line: #e5dce3;
+  --color-chip: #efe7ed;
+  /* Brand: the header, main buttons and whatever is selected. */
+  --color-plum: #3d0f37;
+  --color-plum-2: #5a2052;
+  --color-plum-soft: #e3cbdf;
   --color-tag: #ffd43b;
   /* Verdict colours: only ever used to mean good / about the same / skip. */
-  --color-good: #14733a;
-  --color-good-bg: #e2f2e7;
-  --color-mid: #85590a;
-  --color-mid-bg: #fbf1dc;
-  --color-bad: #b93a2b;
-  --color-bad-bg: #fbe6e2;
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-good: #075e2c;
+  --color-good-bg: #daf2e3;
+  --color-mid: #694200;
+  --color-mid-bg: #fdeecb;
+  --color-bad: #9f1b14;
+  --color-bad-bg: #fde4e1;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --shadow-card: 0 1px 2px rgb(61 15 55 / 0.06), 0 6px 18px -10px rgb(61 15 55 / 0.22);
+  --shadow-lift: 0 2px 4px rgb(61 15 55 / 0.12), 0 14px 30px -12px rgb(61 15 55 / 0.45);
 }
 
 html {
@@ -26,9 +38,93 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
+  /* the plum bands are as wide as the window; clip keeps sticky working (hidden wouldn't) */
+  overflow-x: clip;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
+/* base layer, so a text box with its own focus ring can turn this off */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--color-plum-2);
+    outline-offset: 2px;
+  }
+  .plum-band :focus-visible {
+    outline-color: var(--color-tag);
+  }
+}
+
+/* Archivo has a width axis: wide for titles, a little narrow for prices so they can be big. */
+@utility display {
+  font-stretch: 114%;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+@utility price {
+  font-stretch: 88%;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+@utility narrow {
+  font-stretch: 88%;
+}
+
+/* A plum band across the whole window, behind a header or the search bar. */
+@utility plum-band {
+  color: white;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--color-plum);
+  }
+}
+
+/* The hole punched in a price tag. */
+@utility tag-hole {
+  &::before {
+    content: "";
+    flex: none;
+    width: 0.45em;
+    height: 0.45em;
+    border-radius: 999px;
+    background: var(--hole, var(--color-card));
+    box-shadow: inset 0 1px 1px rgb(28 15 26 / 0.4);
+  }
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@utility animate-pop {
+  animation: pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@utility animate-rise {
+  animation: rise 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

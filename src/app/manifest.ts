@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Our shopping list, what we paid, and this week's specials.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f7f4ee",
-    theme_color: "#f7f4ee",
+    background_color: "#3d0f37",
+    theme_color: "#3d0f37",
     orientation: "portrait",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

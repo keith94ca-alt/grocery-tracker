@@ -46,7 +46,7 @@ describe("specialEnds", () => {
     expect(specialEnds("2026-12-31T23:59:59-05:00", today)).toBe("last day");
     expect(specialEnds("2027-01-01T23:59:59-05:00", today)).toBe("1 day left");
     expect(specialEnds("2027-01-06T23:59:59-05:00", today)).toBe("6 days left");
-    expect(specialEnds("2027-01-07", today)).toBe("until Jan 7, 2027");
+    expect(specialEnds("2027-01-07", today)).toBe("until Jan 7");
     expect(specialEnds("2027-01-20", "2027-01-02")).toBe("until Jan 20");
   });
   it("ended or unknown", () => {

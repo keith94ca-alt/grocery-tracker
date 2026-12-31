@@ -47,15 +47,15 @@ export default function AmountStepper({ row, pref, onChange }: { row: ListRowVie
           inputMode={weight ? "decimal" : "numeric"}
           enterKeyHint="done"
           aria-label={`How much ${row.name}${weight ? ` in ${unit}` : ""}`}
-          className="h-9 w-16 rounded-lg border border-ink bg-card px-2 text-center text-[16px] font-semibold outline-none"
+          className="h-10 w-20 rounded-xl border-2 border-plum bg-card px-2 text-center text-[17px] font-bold outline-none"
         />
-        {weight && <span className="text-[13px] text-muted">{unit}</span>}
+        {weight && <span className="text-[14px] text-muted">{unit}</span>}
       </form>
     );
   }
-  const button = "flex h-11 w-8 items-center justify-center text-[18px] leading-none text-ink active:opacity-50 disabled:opacity-25";
+  const button = "flex h-11 w-9 items-center justify-center text-[22px] leading-none font-semibold text-plum active:opacity-50 disabled:opacity-30";
   return (
-    <div role="group" aria-label={`How much ${row.name}`} className="-my-1 flex shrink-0 items-center">
+    <div role="group" aria-label={`How much ${row.name}`} className="-my-1 flex h-10 shrink-0 items-center rounded-full bg-chip">
       <button type="button" className={button} disabled={atMin} onClick={() => step(-1)} aria-label={`Less ${row.name}`}>
         −
       </button>
@@ -63,7 +63,7 @@ export default function AmountStepper({ row, pref, onChange }: { row: ListRowVie
         type="button"
         onClick={() => setTyping(amount ? String(Number(amount.quantity.toFixed(3))) : "")}
         aria-label={amount ? `${formatAmount(amount)}${!row.amount && row.suggested ? ", same as last time" : ""}. Change` : `Set a weight for ${row.name}`}
-        className={`h-9 min-w-9 rounded-lg px-1.5 text-center text-[13px] font-semibold whitespace-nowrap ${amount ? "bg-chip" : "border border-dashed border-muted text-muted"} ${row.amount ? "" : "text-muted"}`}
+        className={`narrow h-11 min-w-6 text-center text-[16px] font-bold whitespace-nowrap ${amount && row.amount ? "text-ink" : "text-muted"}`}
       >
         {amount ? formatAmount(amount) : `? ${unit}`}
       </button>

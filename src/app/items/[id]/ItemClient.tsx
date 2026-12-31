@@ -15,7 +15,7 @@ import {
 } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, Note, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { BAR_BUTTON, BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, Note, OtherUnit, PriceTag, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import type { UnitPreference } from "@/core/prices";
 import { packLabel } from "@/core/flyer";
@@ -44,13 +44,13 @@ function useAction() {
 
 export function AddToListButton({ name, onList }: { name: string; onList: boolean }) {
   const { pending, error, run } = useAction();
-  if (onList) return <span className={`${BTN_SECONDARY} whitespace-nowrap text-muted`}>✓ On shopping list</span>;
+  if (onList) return <span className="narrow inline-flex h-12 items-center justify-center rounded-2xl border-[1.5px] border-white/30 px-3 text-[15px] font-bold whitespace-nowrap text-white">✓ On shopping list</span>;
   return (
     <>
-      <button type="button" className={`${BTN} whitespace-nowrap`} disabled={pending} onClick={() => run(() => addToListAction(name))}>
+      <button type="button" className={`${BAR_BUTTON} h-12 px-3 whitespace-nowrap`} disabled={pending} onClick={() => run(() => addToListAction(name))}>
         {pending ? "Adding…" : "+ Shopping list"}
       </button>
-      {error && <p className="col-span-2 text-[13px] text-bad">{error}</p>}
+      {error && <p className="col-span-2 text-[14px] font-semibold text-white">{error}</p>}
     </>
   );
 }
@@ -71,27 +71,41 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
         <PhotoButton
           src={s.imageUrl}
           info={{ storeName: s.storeName, storeLogo: s.storeLogo, priceText: s.priceText, name: s.name, saleStory: s.saleStory, regularCents: s.regularCents, validTo: s.validTo, flippUrl: s.flippUrl }}
-          className="h-[4.5rem] w-[4.5rem] rounded-xl ring-1 ring-line"
+          className="h-[5.25rem] w-[5.25rem] rounded-2xl ring-1 ring-line"
         />
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1.5 font-semibold">
+          <div className="flex items-center gap-1.5 text-[16px] font-bold">
             <StoreIcon name={s.storeName} logo={s.storeLogo} size="sm" />
-            <span className="truncate">{s.storeName}</span>
+            <span className="min-w-0 flex-1 truncate">{s.storeName}</span>
+            <VerdictPill verdict={s.judgement.verdict} delta={s.judgement.delta} />
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {s.judgement.verdict === "good" ? (
+              <>
+                <PriceTag price={s.price} pref={pref} />
+                <OtherUnit price={s.price} pref={pref} className="text-[14px]" />
+              </>
+            ) : (
+              <span className="text-[18px]">
+                <UnitPrice price={s.price} pref={pref} />
+              </span>
+            )}
+          </div>
+          <p className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-muted">
+            <span className="font-semibold text-ink">{s.priceText}</span> · {s.name}
           </p>
-          <p className="text-[13px] font-semibold">
-            {s.priceText} <RegularPrice priceCents={s.input.priceCents} regularCents={s.regularCents} className="text-[12px] font-normal" />
-          </p>
-          <p className="truncate text-[12px] text-muted">{s.name}</p>
-          <p className="text-[13px]">
-            <UnitPrice price={s.price} pref={pref} />
-            {s.sizeOverride && <span className="text-[12px] text-muted"> · your size</span>}
-            {!s.sizeOverride && packLabel(s.input, s.multiBuy) && <span className="text-[12px] text-muted"> · {packLabel(s.input, s.multiBuy)}{s.bulk && " case"}</span>}
-          </p>
-          <p className="text-[11px]">
+          <p className="flex flex-wrap gap-x-2 text-[13.5px] text-muted">
             <Ends validTo={s.validTo} />
+            {s.sizeOverride && <span>your size</span>}
+            {!s.sizeOverride && packLabel(s.input, s.multiBuy) && (
+              <span>
+                {packLabel(s.input, s.multiBuy)}
+                {s.bulk && " case"}
+              </span>
+            )}
+            <RegularPrice priceCents={s.input.priceCents} regularCents={s.regularCents} />
           </p>
         </div>
-        <VerdictPill verdict={s.judgement.verdict} delta={s.judgement.delta} />
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className={BTN_SMALL} disabled={pending} onClick={() => run(() => setMatchAction(productId, s.flyerKey, "rejected"))}>
@@ -118,18 +132,18 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
             if (size.ok) run(() => setFlyerSizeAction(s.flyerKey, s.storeName, size.size), () => setSizing(false));
           }}
         >
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Size" aria-label="Size" className={`${INPUT} h-9 w-24`} />
-          <select value={unit} onChange={(e) => setUnit(e.target.value as UnitCode)} aria-label="Unit" className={`${INPUT} h-9 w-20`}>
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Size" aria-label="Size" className={`${INPUT} h-11! w-24!`} />
+          <select value={unit} onChange={(e) => setUnit(e.target.value as UnitCode)} aria-label="Unit" className={`${INPUT} h-11! w-24!`}>
             {SIZE_UNITS.map((u) => (
               <option key={u}>{u}</option>
             ))}
           </select>
-          <button className={`${BTN_SMALL} h-9 bg-ink text-white`} disabled={pending}>
+          <button className={`${BTN} h-11`} disabled={pending}>
             Save
           </button>
         </form>
       )}
-      {(sizeError ?? error) && <p className="mt-1 text-[12px] text-bad">{sizeError ?? error}</p>}
+      {(sizeError ?? error) && <p className="mt-1 text-[14px] text-bad">{sizeError ?? error}</p>}
     </div>
   );
 }
@@ -137,7 +151,7 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
 export function HiddenMatches({ productId, keys }: { productId: number; keys: string[] }) {
   const { pending, error, run } = useAction();
   return (
-    <details className="mt-2 text-[12px] text-muted">
+    <details className="mt-2 text-[14px] text-muted">
       <summary className="cursor-pointer">
         {keys.length} flyer item{keys.length === 1 ? "" : "s"} marked &quot;not this item&quot;
       </summary>
@@ -160,7 +174,7 @@ export function DeletePackButton({ id }: { id: number }) {
   const { pending, error, run } = useAction();
   return (
     <>
-      {error && <span className="text-[12px] text-bad">Not saved</span>}
+      {error && <span className="text-[14px] text-bad">Not saved</span>}
       <button type="button" className={BTN_SMALL} disabled={pending} onClick={() => run(() => deletePackSizeAction(id))}>
         Forget
       </button>
@@ -258,7 +272,7 @@ export function ItemEditor({
       <div className="border-t border-line pt-4">
         <button
           type="button"
-          className="-my-2 h-11 text-[13px] font-semibold text-bad"
+          className="-my-2 h-11 text-[15px] font-semibold text-bad"
           disabled={pending}
           onClick={() => {
             if (!confirm(`Delete "${name}" and all its prices? This can't be undone.`)) return;

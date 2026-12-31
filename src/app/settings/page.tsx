@@ -1,4 +1,4 @@
-import { AwayTag, Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
+import { AwayTag, BTN, BTN_SECONDARY, Card, PageHeader, Row, Section, StoreIcon } from "@/components/ui";
 import { formatDate } from "@/core/dates";
 import { findLogo } from "@/core/store-icons";
 import { latestAutoBackup } from "@/server/auto-backup";
@@ -20,7 +20,7 @@ export default async function SettingsPage() {
 
       <Section title="Show weight prices">
         <Card>
-          <form action={setUnitPreference} className="grid grid-cols-2 gap-1 p-1">
+          <form action={setUnitPreference} className="grid grid-cols-2 gap-1 p-1.5">
             {(
               [
                 ["metric", "kg first", "$9.90/kg ($4.49/lb)"],
@@ -34,10 +34,10 @@ export default async function SettingsPage() {
                   name="unitPref"
                   value={value}
                   aria-pressed={on}
-                  className={`rounded-xl px-3 py-2.5 text-left ${on ? "bg-ink text-white" : "text-ink active:bg-chip"}`}
+                  className={`rounded-2xl px-3.5 py-3 text-left ${on ? "bg-plum text-white" : "text-ink active:bg-chip"}`}
                 >
-                  <span className="block text-sm font-semibold">{label}</span>
-                  <span className={`block text-[11px] ${on ? "text-white/70" : "text-muted"}`}>{example}</span>
+                  <span className="block text-[16px] font-bold">{label}</span>
+                  <span className={`narrow block text-[14px] ${on ? "text-plum-soft" : "text-muted"}`}>{example}</span>
                 </button>
               );
             })}
@@ -53,14 +53,14 @@ export default async function SettingsPage() {
 
       <Section title="Flyers" aside={<RefreshButton />}>
         <Card className="space-y-3 px-4 py-3">
-          <p className="text-[13px] text-muted">
+          <p className="text-[14px] text-muted">
             Week of {formatDate(flyers.weekStart)}: {flyers.items} flyer items from {flyers.searches} searches
             {flyers.failedSearches > 0 && `, ${flyers.failedSearches} failed`}.
             {flyers.lastFetched && ` Last fetched ${new Date(flyers.lastFetched).toLocaleString("en-CA", { timeZone: "America/Toronto", weekday: "short", hour: "numeric", minute: "2-digit" })}.`}{" "}
             New flyers are fetched automatically on Thursday morning.
           </p>
           {flyers.fetching && (
-            <p className="text-[13px] font-semibold">
+            <p className="text-[14px] font-semibold">
               <WhileFetching />
               Fetching flyers for {flyers.postalCode.slice(0, 3)} {flyers.postalCode.slice(3)}…
             </p>
@@ -76,7 +76,7 @@ export default async function SettingsPage() {
       </Section>
 
       <Section title="Stores">
-        <p className="mb-2 text-[12px] leading-snug text-muted">
+        <p className="mb-2 text-[14px] leading-snug text-muted">
           Mark a store <b>out of town</b> (Edit) if you only shopped there on a trip, like Kitchener. Its prices stay
           as a record and still get a good/bad tag, but they never become your usual price and the app never sends
           you there in &ldquo;Where to buy this week&rdquo;.
@@ -86,29 +86,29 @@ export default async function SettingsPage() {
             <Row key={s.id} className="flex-wrap">
               <StoreIcon name={s.name} logo={findLogo(logos, s.name)} size="md" />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">
+                <p className="truncate text-[16px] font-bold">
                   {s.name}
                   {!s.local && <AwayTag />}
                 </p>
-                <p className="text-[12px] text-muted">{s.prices === 0 ? "no prices yet" : `${s.prices} price${s.prices === 1 ? "" : "s"}`}</p>
+                <p className="text-[14px] text-muted">{s.prices === 0 ? "no prices yet" : `${s.prices} price${s.prices === 1 ? "" : "s"}`}</p>
               </div>
               <StoreEditor store={s} others={stores.filter((o) => o.id !== s.id).map((o) => ({ id: o.id, name: o.name }))} />
             </Row>
           ))}
-          {stores.length === 0 && <p className="px-4 py-4 text-[13px] text-muted">No stores yet. They&apos;re added when you log a price.</p>}
+          {stores.length === 0 && <p className="px-4 py-4 text-[14px] text-muted">No stores yet. They&apos;re added when you log a price.</p>}
         </Card>
       </Section>
 
       <Section title="Backup">
         <Card>
-          <p className="border-b border-line px-4 py-3 text-[13px] text-muted">
+          <p className="border-b border-line px-4 py-3 text-[14px] text-muted">
             {counts.products} items · {counts.prices} prices · {counts.stores} stores · {counts.listItems} on the shopping list
           </p>
           <div className="grid grid-cols-2 gap-2 px-4 pt-3">
-            <a href="/api/export/json" className="flex h-11 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white">
+            <a href="/api/export/json" className={BTN}>
               Download backup
             </a>
-            <a href="/api/export/csv" className="flex h-11 items-center justify-center rounded-xl border border-line text-sm font-semibold">
+            <a href="/api/export/csv" className={BTN_SECONDARY}>
               Prices as CSV
             </a>
           </div>

@@ -14,9 +14,9 @@
     "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
     "@prisma/client": "6.19.3",
     "@tesseract.js-data/eng": "^1.0.0",
-    "geist": "^1.10.0",
     "next": "16.5.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

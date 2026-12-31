@@ -7,24 +7,77 @@ import { formatCents } from "@/core/prices";
 import { monogram, monogramTone } from "@/core/store-icons";
 import { type Verdict, formatDelta } from "@/core/verdict";
 
-export function PageHeader({ eyebrow, title, right, back }: { eyebrow?: React.ReactNode; title: string; right?: React.ReactNode; /** shows "‹ Back"; where it goes when the app was opened on this page */ back?: string }) {
+/**
+ * The plum top of every page. `children` go inside it (a search box, a total).
+ * `open`: a sticky PlumBar follows right after, which closes the shape instead.
+ */
+export function PageHeader({
+  eyebrow,
+  title,
+  right,
+  back,
+  icon,
+  open = false,
+  children,
+}: {
+  /** the line under the title */
+  eyebrow?: React.ReactNode;
+  title: string;
+  right?: React.ReactNode;
+  /** shows "‹ Back"; where it goes when the app was opened on this page */
+  back?: string;
+  /** left of the title, e.g. a store's logo */
+  icon?: React.ReactNode;
+  open?: boolean;
+  children?: React.ReactNode;
+}) {
   return (
-    <header className="mb-4 flex items-end justify-between gap-3">
-      <div className="min-w-0">
-        {back && <BackLink fallback={back} />}
-        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{eyebrow}</p>}
-        <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight">{title}</h1>
+    <header className={`plum-band relative isolate pt-[max(env(safe-area-inset-top),14px)] ${open ? "" : "mb-5 pb-5 before:rounded-b-[26px]"}`}>
+      {back && <BackLink fallback={back} />}
+      <div className={`flex items-center justify-between gap-3 ${back ? "" : "pt-2"}`}>
+        {icon}
+        <div className="min-w-0 flex-1">
+          <h1 className="display line-clamp-2 text-[28px] leading-[1.08] text-balance [overflow-wrap:anywhere]">{title}</h1>
+          {eyebrow && <p className="mt-1 text-[14px] font-medium text-plum-soft">{eyebrow}</p>}
+        </div>
+        {right}
       </div>
-      {right}
+      {children}
     </header>
+  );
+}
+
+/** The search or add bar under an `open` header: stays at the top while the page scrolls. */
+export const PLUM_BAR = "plum-band sticky top-0 z-30 mb-5 pt-3 pb-4 before:rounded-b-[26px] before:shadow-lift";
+/** The text box and button that sit in it. */
+export const BAR_INPUT =
+  "h-[3.25rem] min-w-0 flex-1 rounded-2xl bg-card px-4 text-[17px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-muted focus:ring-4 focus:ring-tag/60";
+export const BAR_BUTTON =
+  "h-[3.25rem] shrink-0 rounded-2xl bg-tag px-5 text-[16px] font-bold text-ink transition-transform active:scale-95 disabled:opacity-60";
+
+const HEADING = "text-[18px] font-bold text-ink";
+
+/** "Meat · 4": the part after the last dot is a quiet count. */
+export function Heading({ children }: { children: string }) {
+  const m = children.match(/^(.*) · (\d+)$/);
+  return (
+    <h2 className={HEADING}>
+      {m ? (
+        <>
+          {m[1]} <span className="font-medium text-muted">· {m[2]}</span>
+        </>
+      ) : (
+        children
+      )}
+    </h2>
   );
 }
 
 export function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <section className="mb-5">
-      <div className="mb-1.5 flex items-baseline justify-between">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{title}</h2>
+    <section className="mb-7">
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <Heading>{title}</Heading>
         {aside}
       </div>
       {children}
@@ -33,14 +86,14 @@ export function Section({ title, children, aside }: { title: string; children: R
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`overflow-hidden rounded-2xl border border-line bg-card ${className}`}>{children}</div>;
+  return <div className={`overflow-hidden rounded-[20px] border border-line bg-card shadow-card ${className}`}>{children}</div>;
 }
 
 /** A card row; rows inside a Card get dividers. */
 export function Row({ children, href, className = "" }: { children: React.ReactNode; href?: string; className?: string }) {
   const cls = `flex min-h-14 items-center gap-3 px-4 py-3 border-line [&:not(:first-child)]:border-t ${className}`;
   return href ? (
-    <Link href={href} className={`${cls} active:bg-chip`}>
+    <Link href={href} className={`${cls} transition-colors active:bg-chip`}>
       {children}
     </Link>
   ) : (
@@ -56,8 +109,9 @@ export function Chevron() {
   );
 }
 
+/** Only a good deal gets solid colour, so it's what the eye lands on. */
 const VERDICT_STYLE: Record<Verdict, string> = {
-  good: "bg-good-bg text-good",
+  good: "bg-good text-white",
   same: "bg-mid-bg text-mid",
   skip: "bg-bad-bg text-bad",
   unknown: "bg-chip text-muted",
@@ -84,26 +138,67 @@ export function VerdictPill({ verdict, delta, title: titleOverride }: { verdict:
     new: "No regular price paid yet",
   }[verdict];
   return (
-    <span title={titleOverride ?? title} className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${VERDICT_STYLE[verdict]}`}>
+    <span title={titleOverride ?? title} className={`narrow inline-block shrink-0 rounded-lg px-2 py-0.5 text-[14px] leading-[1.35] font-extrabold whitespace-nowrap ${VERDICT_STYLE[verdict]}`}>
       {label}
     </span>
   );
 }
 
-/** "$9.90/kg ($4.49/lb)": metric first unless the household flips it. */
-export function UnitPrice({ price, pref, size = "md" }: { price: NormalizedPrice; pref: UnitPreference; size?: "md" | "lg" }) {
-  const f = formatUnitPrice(price, pref);
+/**
+ * A price the way store signs set it: big dollars, raised cents, small unit.
+ * Plain inline text, so it still reads (and copies) as "$13.21/kg".
+ */
+export function SignPrice({ text, className = "" }: { text: string; className?: string }) {
+  const m = text.match(/^(\$)([\d,]+)(\.\d+)?(.*)$/);
+  if (!m) return <span className={`price ${className}`}>{text}</span>;
   return (
-    <span className="whitespace-nowrap">
-      <span className={size === "lg" ? "text-3xl font-bold tracking-tight" : "font-semibold"}>{f.primary}</span>
-      {f.secondary && <span className={`ml-1 text-muted ${size === "lg" ? "text-base" : "text-[12px]"}`}>({f.secondary})</span>}
+    <span className={`price whitespace-nowrap ${className}`}>
+      <span className="align-[0.38em] text-[0.6em]">{m[1]}</span>
+      {m[2]}
+      {m[3] && <span className="align-[0.38em] text-[0.6em]">{m[3]}</span>}
+      {m[4] && <span className="text-[0.6em] font-bold tracking-normal">{m[4]}</span>}
     </span>
   );
 }
 
+/** The yellow shelf tag: the price to look at. */
+export function PriceTag({ price, pref, size = "md" }: { price: NormalizedPrice; pref: UnitPreference; size?: "md" | "lg" | "xl" }) {
+  const f = formatUnitPrice(price, pref);
+  const s = { md: "gap-1.5 rounded-lg px-2 pt-0.5 text-[22px]", lg: "gap-2 rounded-xl px-2.5 pt-1 text-[32px]", xl: "gap-2.5 rounded-2xl px-3.5 pt-1.5 pb-0.5 text-[46px]" }[size];
+  return (
+    <span className={`tag-hole inline-flex max-w-full items-center bg-tag leading-[1.15] text-ink ${s}`}>
+      <SignPrice text={f.primary} />
+    </span>
+  );
+}
+
+/** "$9.90/kg ($4.49/lb)": metric first unless the household flips it. */
+export function UnitPrice({ price, pref }: { price: NormalizedPrice; pref: UnitPreference }) {
+  const f = formatUnitPrice(price, pref);
+  return (
+    <span className="whitespace-nowrap">
+      <span className="narrow font-bold">{f.primary}</span>
+      {f.secondary && <span className="narrow ml-1 text-muted">({f.secondary})</span>}
+    </span>
+  );
+}
+
+/** The other unit, for next to a PriceTag: "$4.49/lb". */
+export function OtherUnit({ price, pref, className = "" }: { price: NormalizedPrice; pref: UnitPreference; className?: string }) {
+  const f = formatUnitPrice(price, pref);
+  return f.secondary ? <span className={`narrow font-semibold whitespace-nowrap text-muted ${className}`}>({f.secondary})</span> : null;
+}
+
+/** What the flyer prints, unless that's just the per-kg or per-lb price already on screen. */
+export function printedPrice(priceText: string, price: NormalizedPrice): string | null {
+  const f = formatUnitPrice(price);
+  const known = [f.primary, f.secondary, f.primary.replace(" ea", ""), `${f.secondary} (${f.primary})`, `${f.primary} (${f.secondary})`];
+  return known.includes(priceText) ? null : priceText;
+}
+
 export function AwayTag() {
   return (
-    <span title="Out-of-town store: kept as a record, never used as your usual price" className="ml-1.5 whitespace-nowrap rounded bg-chip px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-muted">
+    <span title="Out-of-town store: kept as a record, never used as your usual price" className="ml-1.5 whitespace-nowrap rounded-md bg-chip px-1.5 py-0.5 text-[12px] font-semibold text-muted">
       out of town
     </span>
   );
@@ -126,8 +221,8 @@ export function HistoryTag({ note, pref }: { note: HistoryNote; pref: UnitPrefer
   if (!note) return null;
   if (note.kind === "lowest") {
     return (
-      <span title="No flyer had it cheaper in the weeks the app has seen" className="inline-block whitespace-nowrap rounded bg-tag px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-ink">
-        lowest in {note.weeks} wks
+      <span title="No flyer had it cheaper in the weeks the app has seen" className="narrow inline-block rounded-md border-[1.5px] border-ink px-1.5 py-px text-[12px] font-bold whitespace-nowrap text-ink">
+        Lowest in {note.weeks} wks
       </span>
     );
   }
@@ -139,14 +234,14 @@ export function HistoryTag({ note, pref }: { note: HistoryNote; pref: UnitPrefer
 }
 
 export function SaleTag() {
-  return <span className="ml-1.5 rounded bg-tag px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-ink">sale</span>;
+  return <span className="ml-1.5 rounded-md bg-tag px-1.5 py-0.5 text-[12px] font-bold text-ink">Sale</span>;
 }
 
 const ICON_SIZE = {
-  xs: "h-4 w-4 rounded-[4px] text-[7px]",
-  sm: "h-5 w-5 rounded-[5px] text-[8px]",
-  md: "h-8 w-8 rounded-lg text-[11px]",
-  lg: "h-10 w-10 rounded-[10px] text-[13px]",
+  xs: "h-[18px] w-[18px] rounded-[5px] text-[8px]",
+  sm: "h-[22px] w-[22px] rounded-md text-[9px]",
+  md: "h-10 w-10 rounded-xl text-[13px]",
+  lg: "h-[52px] w-[52px] rounded-[14px] text-[17px]",
 } as const;
 
 /**
@@ -197,25 +292,32 @@ export function DealPhoto({ src, className = "", children }: { src: string | nul
 }
 
 export const BTN =
-  "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-semibold text-white active:opacity-80 disabled:opacity-50";
+  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl bg-plum px-4 text-[15px] font-bold text-white shadow-card transition-transform active:scale-[0.98] disabled:opacity-50";
+/** The yellow one: the main thing to do on the page. */
+export const BTN_TAG =
+  "inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-tag px-4 text-[17px] font-bold text-ink shadow-card transition-transform active:scale-[0.98] disabled:opacity-50";
 export const BTN_SECONDARY =
-  "inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-card px-4 text-sm font-semibold text-ink active:bg-chip disabled:opacity-50";
+  "inline-flex h-12 items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-plum/25 bg-card px-4 text-[15px] font-bold text-plum transition-transform active:scale-[0.98] active:bg-chip disabled:opacity-50";
 export const BTN_SMALL =
-  "inline-flex h-8 items-center justify-center rounded-full bg-chip px-3 text-[12px] font-semibold text-ink active:opacity-70 disabled:opacity-50";
+  "inline-flex h-9 items-center justify-center rounded-xl bg-chip px-3 text-[13px] font-bold text-plum transition-transform active:scale-95 disabled:opacity-50";
 /** A small text button with a finger-sized tap area that doesn't push the layout around. */
 export const LINK_BUTTON =
-  "-my-3 -mr-2 inline-flex h-11 items-center px-2 text-[12px] font-semibold text-muted underline-offset-2 active:underline disabled:opacity-50";
+  "-my-3 -mr-2 inline-flex h-11 items-center px-2 text-[14px] font-semibold text-plum underline decoration-plum/30 underline-offset-4 disabled:opacity-50";
 export const INPUT =
-  "h-11 w-full rounded-xl border border-line bg-card px-3 text-[16px] outline-none placeholder:text-muted/70 focus:border-ink";
-export const LABEL = "mb-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted";
+  "h-12 w-full rounded-xl border-[1.5px] border-[#b9a9b5] bg-card px-3.5 text-[16px] text-ink outline-none placeholder:text-muted/80 focus:border-plum focus:ring-4 focus:ring-plum/10";
+export const LABEL = "mb-1.5 block text-[14px] font-bold text-ink";
+/** Pick one of several (stores, how the tag reads). */
+export const PILL = "inline-flex items-center justify-center rounded-full border-[1.5px] font-semibold whitespace-nowrap transition-colors";
+export const PILL_ON = "border-plum bg-plum text-white";
+export const PILL_OFF = "border-line bg-card text-ink active:bg-chip";
 
 export function Note({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "bad" | "good" }) {
-  const cls = { muted: "bg-chip text-muted", bad: "bg-bad-bg text-bad", good: "bg-good-bg text-good" }[tone];
-  return <p className={`rounded-xl px-3 py-2 text-[13px] leading-snug ${cls}`}>{children}</p>;
+  const cls = { muted: "bg-chip text-ink", bad: "bg-bad-bg text-bad", good: "bg-good-bg text-good" }[tone];
+  return <p className={`rounded-2xl px-4 py-3 text-[14px] leading-snug ${cls}`}>{children}</p>;
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{children}</p>;
+  return <p className="rounded-[20px] border-2 border-dashed border-line px-5 py-8 text-center text-[15px] leading-snug text-balance text-muted">{children}</p>;
 }
 
 /** How long a special lasts: "3 days left", or "until Jan 14" when it runs past this week. */
@@ -223,5 +325,5 @@ export function Ends({ validTo, className = "" }: { validTo: string | null | und
   const text = specialEnds(validTo);
   if (!text) return null;
   const soon = text === "last day" || text === "1 day left" || text === "ended";
-  return <span className={`${soon ? "font-semibold text-bad" : "text-muted"} ${className}`}>{text}</span>;
+  return <span className={`whitespace-nowrap ${soon ? "font-bold text-bad" : "text-muted"} ${className}`}>{text}</span>;
 }
