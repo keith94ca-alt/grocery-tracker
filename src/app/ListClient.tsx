@@ -149,7 +149,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
       {deals.length > 0 && (
         <section className="mb-5" aria-label="Deals for your list">
           <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Deals for your list</h2>
-          <div className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
             {deals.map((r) => (
               <Link
                 key={r.id}

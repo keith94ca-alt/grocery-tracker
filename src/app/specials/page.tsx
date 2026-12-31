@@ -50,12 +50,13 @@ export default async function SpecialsPage({ searchParams }: { searchParams: SP 
       {status.included.length > 0 && (
         <nav aria-label="Browse a store's flyer" className="mb-5">
           <h2 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Browse a store&apos;s flyer</h2>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* wrapped, not a sideways scroll: a hidden scroll row looked like only five stores (and can't be scrolled with a mouse) */}
+          <div className="flex flex-wrap gap-1.5">
             {[...status.included].sort((a, b) => a.localeCompare(b)).map((s) => (
               <Link
                 key={s}
                 href={`/specials/${encodeURIComponent(s)}`}
-                className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card pr-3.5 pl-1.5 text-[13px] font-semibold whitespace-nowrap active:bg-chip"
+                className="flex h-9 items-center gap-1.5 rounded-full border border-line bg-card pr-3 pl-1 text-[12px] font-semibold whitespace-nowrap active:bg-chip"
               >
                 <StoreIcon name={s} logo={findLogo(logos, s)} size="sm" />
                 {s}
