@@ -17,6 +17,7 @@ import { boughtAmount, expectedFor, paidFor } from "@/core/trip";
 import { type UnitCode, kindOf } from "@/core/units";
 import { judge, type VerdictSettings } from "@/core/verdict";
 import type { LogInitial, LogProduct, ReceiptState } from "@/server/log";
+import { goBack, previousPage, replaceTo } from "@/components/nav-history";
 import { useSuggest } from "@/components/useSuggest";
 import TagCamera from "./TagCamera";
 
@@ -47,6 +48,11 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
 }
 
 const newKey = () => (typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+/** The form was opened from this item's page (or an edit from it). */
+function cameFromItem(productId: number): boolean {
+  return previousPage(location.pathname) === `/items/${productId}`;
+}
 
 export default function LogForm({
   products,
@@ -179,7 +185,13 @@ export default function LogForm({
         setError(r.error);
         return;
       }
-      router.push(receipt ? nextReceiptUrl() : initial.listItemId ? "/" : `/items/${r.data.productId}`);
+      const itemPage = `/items/${r.data.productId}`;
+      // A receipt moves on to the next item in place; otherwise back to where the form was opened
+      // (the item, the list), so the phone's back button doesn't land on the form again.
+      if (receipt) replaceTo(router, nextReceiptUrl());
+      else if (initial.listItemId) goBack(router, "/");
+      else if (cameFromItem(r.data.productId)) goBack(router, itemPage);
+      else replaceTo(router, itemPage);
     });
   }
 
@@ -192,7 +204,7 @@ export default function LogForm({
       setError(null);
       const r = await callAction(() => skipListItemAction(initial.listItemId!, what));
       if (!r.ok) setError(r.error);
-      else router.push(nextReceiptUrl());
+      else replaceTo(router, nextReceiptUrl());
     });
   }
 
@@ -201,7 +213,7 @@ export default function LogForm({
     start(async () => {
       const r = await callAction(() => deletePriceAction(initial.editId!));
       if (!r.ok) setError(r.error);
-      else router.push(`/items/${r.data.productId}`);
+      else goBack(router, `/items/${r.data.productId}`);
     });
   }
 

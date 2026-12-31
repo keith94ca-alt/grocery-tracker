@@ -13,7 +13,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
       {/* A full page load on purpose: after an error the app's own navigation may be broken too. */}
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
       <a href="/" className={`${BTN_SECONDARY} mt-2 w-full`}>
-        Back to the list
+        Back to the shopping list
       </a>
     </>
   );

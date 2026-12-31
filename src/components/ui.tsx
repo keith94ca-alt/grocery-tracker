@@ -1,4 +1,5 @@
 import Link from "next/link";
+import BackLink from "./BackLink";
 import { type NormalizedPrice, type UnitPreference, formatUnitPrice } from "@/core/prices";
 import { formatDate } from "@/core/dates";
 import { type HistoryNote, percentOff } from "@/core/flyer-history";
@@ -6,10 +7,11 @@ import { formatCents } from "@/core/prices";
 import { monogram, monogramTone } from "@/core/store-icons";
 import { type Verdict, formatDelta } from "@/core/verdict";
 
-export function PageHeader({ eyebrow, title, right }: { eyebrow?: React.ReactNode; title: string; right?: React.ReactNode }) {
+export function PageHeader({ eyebrow, title, right, back }: { eyebrow?: React.ReactNode; title: string; right?: React.ReactNode; /** shows "‹ Back"; where it goes when the app was opened on this page */ back?: string }) {
   return (
     <header className="mb-4 flex items-end justify-between gap-3">
       <div className="min-w-0">
+        {back && <BackLink fallback={back} />}
         {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">{eyebrow}</p>}
         <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight">{title}</h1>
       </div>

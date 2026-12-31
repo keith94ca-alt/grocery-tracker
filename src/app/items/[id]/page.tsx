@@ -30,11 +30,8 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader
-        eyebrow={
-          <Link href="/items" className="-my-3 inline-block py-3 hover:text-ink">
-            ‹ {product.category} · compared {KIND_LABEL[product.kind]}
-          </Link>
-        }
+        back="/items"
+        eyebrow={`${product.category} · compared ${KIND_LABEL[product.kind]}`}
         title={product.name}
       />
 

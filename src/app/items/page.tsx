@@ -18,7 +18,7 @@ export default async function ItemsPage() {
     <>
       <PageHeader eyebrow="What we buy" title="Items" />
       {products.length === 0 ? (
-        <Empty>No items yet. Add one to the list or log a price.</Empty>
+        <Empty>No items yet. Add one to the shopping list or log a price.</Empty>
       ) : (
         <ItemsFilter names={products.map((p) => nameKey(p.name))}>
           {categories.map((cat) => (

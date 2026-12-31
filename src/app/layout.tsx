@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
+import { NavTracker } from "@/components/BackLink";
 import BottomNav from "@/components/BottomNav";
 import ListSync from "@/components/ListSync";
 import RegisterServiceWorker from "@/components/RegisterServiceWorker";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans antialiased">
         <main className="mx-auto min-h-dvh max-w-xl px-4 pt-[max(env(safe-area-inset-top),16px)] pb-28">{children}</main>
         <BottomNav />
+        <NavTracker />
         <ListSync />
         <RegisterServiceWorker />
       </body>

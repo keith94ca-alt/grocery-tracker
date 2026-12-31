@@ -100,7 +100,7 @@ export default function ListClient({ initial }: { initial: ListView }) {
 
   return (
     <>
-      <PageHeader eyebrow="Shared list" title="Our list" right={<span className="pb-1 text-sm text-muted">{toBuy.length} to buy</span>} />
+      <PageHeader eyebrow="Shared" title="Shopping list" right={<span className="pb-1 text-sm text-muted">{toBuy.length} to buy</span>} />
 
       {(sync.problem || sync.stuck.length > 0) && (
         <div role="status" className="mb-3 space-y-1.5 rounded-xl bg-mid-bg px-3 py-2 text-[13px] text-mid">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  { href: "/", label: "List", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
+  { href: "/", label: "Shopping list", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
   { href: "/specials", label: "Specials", icon: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Zm4.5-4.5h.01" },
   { href: "/log", label: "Log price", icon: "M12 5v14M5 12h14", primary: true },
   { href: "/items", label: "Items", icon: "M4 19V9M10 19V5M16 19v-7M22 19H2" },
@@ -26,7 +26,7 @@ export default function BottomNav() {
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
+                className={`flex h-14 flex-col items-center justify-center gap-1 whitespace-nowrap text-[11px] font-semibold tracking-tight ${
                   active ? "text-ink" : "text-muted"
                 }`}
               >

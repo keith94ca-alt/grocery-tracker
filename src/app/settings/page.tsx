@@ -127,7 +127,7 @@ export default async function SettingsPage() {
       <Section title="Backup">
         <Card>
           <p className="border-b border-line px-4 py-3 text-[13px] text-muted">
-            {counts.products} items · {counts.prices} prices · {counts.stores} stores · {counts.listItems} on the list
+            {counts.products} items · {counts.prices} prices · {counts.stores} stores · {counts.listItems} on the shopping list
           </p>
           <div className="grid grid-cols-2 gap-2 px-4 pt-3">
             <a href="/api/export/json" className="flex h-11 items-center justify-center rounded-xl bg-ink text-sm font-semibold text-white">

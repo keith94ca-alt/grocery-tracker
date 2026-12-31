@@ -40,8 +40,8 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
       <>
         <PageHeader eyebrow="What we bought" title="All logged" />
         {trip ? <TripCard trip={trip} title="This trip" /> : <Empty>Nothing left to log. Everything you ticked off has a price.</Empty>}
-        <Link href="/" className={`${BTN} mt-4 w-full`}>
-          Back to the list
+        <Link href="/" replace className={`${BTN} mt-4 w-full`}>
+          Back to the shopping list
         </Link>
       </>
     );
@@ -60,6 +60,9 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
   }
 
   const editing = ctx.initial.editId !== null;
+  // Opened from somewhere (an item, the list, a receipt): "‹ Back" there. Not on the plain tab.
+  const productId = num(sp.product);
+  const back = editing ? "/items" : productId ? `/items/${productId}` : ctx.receipt || ctx.initial.listItemId ? "/" : sp.name || sp.price ? "/items" : undefined;
   const title = editing ? "Edit price" : ctx.receipt ? "Log what we bought" : "Log a price";
   const eyebrow = editing
     ? "Fix a price"
@@ -68,7 +71,7 @@ export default async function LogPage({ searchParams }: { searchParams: SP }) {
       : "What we paid";
   return (
     <>
-      <PageHeader eyebrow={eyebrow} title={title} />
+      <PageHeader back={back} eyebrow={eyebrow} title={title} />
       <LogForm
         key={`${ctx.initial.editId}-${ctx.initial.productName}-${ctx.initial.listItemId}`}
         products={ctx.products}

@@ -1,5 +1,6 @@
 "use client";
 
+import { goBack, replaceTo } from "@/components/nav-history";
 import { useSuggest } from "@/components/useSuggest";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -44,11 +45,11 @@ function useAction() {
 
 export function AddToListButton({ name, onList }: { name: string; onList: boolean }) {
   const { pending, error, run } = useAction();
-  if (onList) return <span className={`${BTN_SECONDARY} text-muted`}>✓ On the list</span>;
+  if (onList) return <span className={`${BTN_SECONDARY} whitespace-nowrap text-muted`}>✓ On shopping list</span>;
   return (
     <>
-      <button type="button" className={BTN} disabled={pending} onClick={() => run(() => addToListAction(name))}>
-        {pending ? "Adding…" : "+ Add to list"}
+      <button type="button" className={`${BTN} whitespace-nowrap`} disabled={pending} onClick={() => run(() => addToListAction(name))}>
+        {pending ? "Adding…" : "+ Shopping list"}
       </button>
       {error && <p className="col-span-2 text-[13px] text-bad">{error}</p>}
     </>
@@ -243,7 +244,7 @@ export function ItemEditor({
               disabled={pending || !intoId}
               onClick={() => {
                 if (!target || !intoId || !confirm(`Move all prices of "${name}" into "${target.name}" and remove "${name}"?`)) return;
-                run(() => mergeProductAction(productId, intoId), (d) => router.push(`/items/${d.intoId}`));
+                run(() => mergeProductAction(productId, intoId), (d) => replaceTo(router, `/items/${d.intoId}`));
               }}
             >
               Merge
@@ -260,7 +261,7 @@ export function ItemEditor({
           disabled={pending}
           onClick={() => {
             if (!confirm(`Delete "${name}" and all its prices? This can't be undone.`)) return;
-            run(() => deleteProductAction(productId), () => router.push("/items"));
+            run(() => deleteProductAction(productId), () => goBack(router, "/items"));
           }}
         >
           Delete item and its prices
