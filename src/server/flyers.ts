@@ -61,10 +61,10 @@ export function ensureFlyerQueries(queries: string[], opts: { force?: boolean } 
  * Fire-and-forget: make sure this week's flyers are fetched for everything we
  * buy. Cheap to call often (checks at most every `minGapMs`).
  */
-export function maybeRefreshFlyers(minGapMs = 5 * 60 * 1000): void {
-  if (Date.now() - state.lastCheck < minGapMs) return;
+export function maybeRefreshFlyers(minGapMs = 5 * 60 * 1000): Promise<void> {
+  if (Date.now() - state.lastCheck < minGapMs) return Promise.resolve();
   state.lastCheck = Date.now();
-  refreshFlyers()
+  return refreshFlyers()
     .then((r) => {
       if (r.searched > 0) console.log(`[flyers] week ${r.weekStart}: ${r.searched} searches, ${r.items} items, ${r.failed} failed`);
     })

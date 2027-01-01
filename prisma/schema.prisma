@@ -208,6 +208,19 @@ model LabelCode {
   @@unique([storeId, code])
 }
 
+/// A phone/browser that turned on "Thursday deals" (standard Web Push).
+model PushSubscription {
+  id             Int       @id @default(autoincrement())
+  /// the push service URL for this browser (unique per phone/browser)
+  endpoint       String    @unique
+  p256dh         String
+  auth           String
+  createdAt      DateTime  @default(now())
+  /// the flyer week (Thursday, YYYY-MM-DD) whose digest this phone was sent
+  lastDigestWeek String?
+  lastSentAt     DateTime?
+}
+
 /// Size the household entered for a flyer item Flipp didn't give one for
 /// ("this $7.99 pack is 1.2 kg"), remembered per store by name.
 model FlyerSize {

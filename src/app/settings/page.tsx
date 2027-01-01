@@ -8,6 +8,7 @@ import { getSettings } from "@/server/settings";
 import { setUnitPreference } from "./actions";
 import { FlyerStores, PostalCodeForm, RestorePanel, StoreEditor, VerdictForm } from "./SettingsClient";
 import ImportPanel from "./ImportPanel";
+import PushToggle from "./PushToggle";
 import { RefreshButton, WhileFetching } from "../specials/SpecialsClient";
 
 export default async function SettingsPage() {
@@ -48,6 +49,12 @@ export default async function SettingsPage() {
       <Section title="Good price or not">
         <Card className="px-4 py-3">
           <VerdictForm windowMonths={settings.verdict.windowMonths} sameBand={settings.verdict.sameBand} />
+        </Card>
+      </Section>
+
+      <Section title="Notifications">
+        <Card className="px-4 py-3">
+          <PushToggle />
         </Card>
       </Section>
 

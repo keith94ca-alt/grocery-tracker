@@ -8,6 +8,11 @@ services:
       - DATABASE_URL=file:/data/prices.db
       - NODE_ENV=production
       - FLIPP_POSTAL_CODE=L7L7J5
+      # "Thursday deals" web push. Values come from the stack's .env, never the repo;
+      # left empty, push is simply off.
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-}
     volumes:
       - db-data:/data
     networks:

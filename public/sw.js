@@ -66,6 +66,40 @@ async function networkFirst(request) {
   }
 }
 
+// "Thursday deals" (Settings): one notification a week; tapping it opens Specials.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Thursday deals", {
+      body: data.body || "New flyers are in.",
+      tag: data.tag || "thursday-deals",
+      icon: "/icon-192.png",
+      data: { url: data.url || "/specials" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/specials", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of open) {
+        if (new URL(c.url).origin !== self.location.origin) continue;
+        await c.focus();
+        return c.navigate(target);
+      }
+      return self.clients.openWindow(target);
+    })(),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
