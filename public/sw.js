@@ -3,7 +3,7 @@
 //  - pages and page data: network first (4 s), then the last copy
 //  - /api/list: straight to the network. The page keeps the newest list itself; a copy
 //    from here looked like a fresh answer and un-ticked things on weak signal
-//  - built assets (/_next/static, icons): cache first, they never change
+//  - built assets (/_next/static, icons, the barcode reader in /zxing): cache first, they never change
 //  - everything else (saving, exports, restore): straight to the network
 // Old caches (including v1's) are removed on activate.
 const VERSION = "v2-2";
@@ -24,7 +24,7 @@ self.addEventListener("activate", (event) => {
 });
 
 function isAsset(url) {
-  return url.pathname.startsWith("/_next/static/") || /^\/(icon[-\w]*\.png|apple-icon.*|favicon\.ico)$/.test(url.pathname);
+  return url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/zxing/") || /^\/(icon[-\w]*\.png|apple-icon.*|favicon\.ico)$/.test(url.pathname);
 }
 
 function isPageData(request, url) {

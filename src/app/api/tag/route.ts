@@ -14,7 +14,7 @@ const TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BASE64 = 8_000_000;
 
 /**
- * Read a price label: { image: base64, mediaType, storeName? }. Fills in the
+ * Read a price label: { image: base64, mediaType, storeName?, barcode?, orientation? }. Fills in the
  * form, never saves. Barcode + OCR here first; Claude only if a key is set and
  * that didn't read everything.
  */
@@ -27,7 +27,12 @@ export async function POST(req: Request) {
     if (!TYPES.includes(mediaType) || !data || !/^[A-Za-z0-9+/]+=*$/.test(data.slice(-200))) throw new UserError("That isn't a photo");
     if (data.length > MAX_BASE64) throw new UserError("That photo is too big");
 
-    const { outcome, code } = await readLabelPhoto(Buffer.from(data, "base64"));
+    // From the live scanner: the barcode it read and which way round it was.
+    const scanned =
+      typeof body.barcode === "string" && /^\d{8,14}$/.test(body.barcode)
+        ? { text: body.barcode, orientation: [0, 90, 180, 270].includes(Number(body.orientation)) ? Number(body.orientation) : 0 }
+        : null;
+    const { outcome, code } = await readLabelPhoto(Buffer.from(data, "base64"), scanned);
     let result: TagResult = labelToResult(outcome);
     if (outcome.kind !== "read" && tagReaderEnabled()) {
       const ai = await readTag({ data, mediaType }).catch(() => null);

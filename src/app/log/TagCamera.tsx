@@ -1,7 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { type ScanHit, preloadScanner } from "@/components/LiveScanner";
 import type { TagResult } from "@/core/tag";
+
+// The camera screen (and the barcode reader behind it) only loads when it's opened.
+const LiveScanner = dynamic(() => import("@/components/LiveScanner"), { ssr: false });
 
 /** Long edge sent: small print and barcode bars need the detail. */
 const MAX_EDGE = 2400;
@@ -20,30 +25,34 @@ async function shrink(file: File): Promise<string> {
 
 class NotAnImage extends Error {}
 
-/** "Scan the label": take a photo, or pick one already taken, and the form gets filled in from it. */
+/** "Scan the label": scan the barcode live, take a photo, or pick one already taken, and the form gets filled in. */
 export default function TagCamera({ storeName, onRead }: { storeName: string; onRead: (r: Extract<TagResult, { ok: true }>) => void }) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function read(file: File) {
+  useEffect(() => preloadScanner(), []);
+
+  async function send(image: string, scanned?: ScanHit) {
+    const res = await fetch("/api/tag", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image, mediaType: "image/jpeg", storeName, ...(scanned ? { barcode: scanned.text, orientation: scanned.orientation } : {}) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const r = (await res.json().catch(() => null)) as (TagResult & { error?: string }) | null;
+    if (!res.ok || !r) throw new Error(r?.error ?? "The label reader had a problem. Type it in instead.");
+    if (!r.ok) throw new Error(r.error);
+    onRead(r);
+  }
+
+  async function run(work: () => Promise<void>) {
     setBusy(true);
     setError(null);
     try {
-      const image = await shrink(file).catch(() => {
-        throw new NotAnImage();
-      });
-      const res = await fetch("/api/tag", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image, mediaType: "image/jpeg", storeName }),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      const r = (await res.json().catch(() => null)) as (TagResult & { error?: string }) | null;
-      if (!res.ok || !r) throw new Error(r?.error ?? "The label reader had a problem. Type it in instead.");
-      if (!r.ok) throw new Error(r.error);
-      onRead(r);
+      await work();
     } catch (e) {
       setError(
         e instanceof NotAnImage
@@ -61,6 +70,14 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
     }
   }
 
+  const read = (file: File) =>
+    run(async () => {
+      const image = await shrink(file).catch(() => {
+        throw new NotAnImage();
+      });
+      await send(image);
+    });
+
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = "";
@@ -71,13 +88,27 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
   return (
     <div>
       <p className="mb-1.5 text-[14px] font-bold">{busy ? "Reading the label…" : "Fill this in from the price label (meat, deli)"}</p>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          setError(null);
+          setScanning(true);
+        }}
+        className="mb-2 flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-brand text-[17px] font-bold text-white shadow-card transition-transform active:scale-[0.98] disabled:opacity-60"
+      >
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" />
+        </svg>
+        {busy ? "Reading…" : "Scan the barcode"}
+      </button>
       <div className="grid grid-cols-[3fr_2fr] gap-2">
         <button type="button" disabled={busy} onClick={() => camera.current?.click()} className={button}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
             <circle cx="12" cy="13" r="3.5" />
           </svg>
-          {busy ? "Reading…" : "Take a photo"}
+          Take a photo
         </button>
         <button type="button" disabled={busy} onClick={() => gallery.current?.click()} className={button}>
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -91,6 +122,20 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
       {/* no capture attribute: the phone offers its gallery and files */}
       <input ref={gallery} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label="Upload a photo of the price label" onChange={pick} />
       {error && <p className="mt-1.5 text-[14px] font-semibold text-bad">{error}</p>}
+      {scanning && (
+        <LiveScanner
+          hint="Fill the box with the barcode on the price label"
+          accept={(_text, price) => (price ? "done" : "That's a product barcode. This reads the store's price label on meat and deli (packaged goods are coming).")}
+          onHit={(hit) => {
+            setScanning(false);
+            void run(() => send(hit.frame.split(",")[1]!, hit));
+          }}
+          onClose={(why) => {
+            setScanning(false);
+            if (why === "photo") camera.current?.click();
+          }}
+        />
+      )}
     </div>
   );
 }

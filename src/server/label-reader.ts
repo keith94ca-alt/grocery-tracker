@@ -72,7 +72,11 @@ export interface PhotoRead {
   code: string | null;
 }
 
-export async function readLabelPhoto(photo: Buffer): Promise<PhotoRead> {
+/**
+ * `scanned`: a barcode the phone's live scanner already read from this frame. It's
+ * checked again here (both check digits) and saves looking for it.
+ */
+export async function readLabelPhoto(photo: Buffer, scanned?: { text: string; orientation: number } | null): Promise<PhotoRead> {
   const day = localDate();
   if (g.__labelReads?.day !== day) g.__labelReads = { day, count: 0 };
   if (g.__labelReads.count >= DAILY_LIMIT()) throw new UserError("That's enough label photos for today. Type the price in instead.");
@@ -85,10 +89,13 @@ export async function readLabelPhoto(photo: Buffer): Promise<PhotoRead> {
   } catch {
     throw new UserError("That isn't a photo");
   }
-  const barcode = await findBarcode(upright).catch((e) => {
-    console.warn("[label] barcode", String(e));
-    return null;
-  });
+  const fromScan = scanned ? parsePriceBarcode(scanned.text) : null;
+  const barcode = fromScan
+    ? { code: fromScan, orientation: scanned!.orientation }
+    : await findBarcode(upright).catch((e) => {
+        console.warn("[label] barcode", String(e));
+        return null;
+      });
   // The barcode says which way up the label is; without one, try both ways.
   const first = barcode?.orientation ?? 0;
   const texts: string[] = [];
@@ -98,6 +105,6 @@ export async function readLabelPhoto(photo: Buffer): Promise<PhotoRead> {
     outcome = readLabel(barcode?.code ?? null, texts);
     if (outcome.kind === "read") break;
   }
-  console.log(`[label] ${barcode ? `barcode ${barcode.code.item}` : "no barcode"} -> ${outcome.kind}${outcome.kind === "read" ? ` (${outcome.read.how})` : ""} in ${Date.now() - started} ms`);
+  console.log(`[label] ${barcode ? `barcode ${barcode.code.item}${fromScan ? " (live scan)" : ""}` : "no barcode"} -> ${outcome.kind}${outcome.kind === "read" ? ` (${outcome.read.how})` : ""} in ${Date.now() - started} ms`);
   return { outcome, code: barcode?.code.item ?? null };
 }
