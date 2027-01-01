@@ -14,6 +14,7 @@ import { getStoreLogos } from "@/server/flyers";
 import { findLogo } from "@/core/store-icons";
 import PriceCheck, { ALL_CHIPS } from "../items/[id]/PriceCheck";
 import { DealCard, SpecialsItem } from "./cards";
+import SizeEditor from "@/components/SizeEditor";
 import { AddButton, RefreshButton, SearchBox, WhileFetching } from "./SpecialsClient";
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -154,12 +155,12 @@ function SearchResults({
         <Section title={`Can't compare ${PER_LABEL[c.kind]} · ${c.notComparable.length}`}>
           <Card>
             {c.notComparable.map((r) => (
-              <ResultRow key={r.key} r={r} typed={typed} pref={pref} />
+              <ResultRow key={r.key} r={r} typed={typed} pref={pref} kind={c.kind} />
             ))}
           </Card>
           <p className="mt-2.5 text-[13.5px] leading-snug text-muted">
             The flyer gives no {c.kind === "count" ? "count" : "weight or size"} for these, so they can&apos;t go in the list
-            above.
+            above.{c.kind !== "count" && " If the pack shows it (in the photo or in the store), enter it and it moves up. It's remembered for next time."}
           </p>
         </Section>
       )}
@@ -304,6 +305,11 @@ function CompareRow({ r, first, typed, pref }: { r: Ranked<FlyerSearchResult>; f
           </p>
           <AddButton name={it.product?.name ?? typed} onList={it.product?.onList ?? false} />
         </div>
+        {it.sizeOverride && (
+          <div className="mt-1">
+            <SizeEditor flyerKey={it.flyerKey} storeName={it.storeName} current={it.sizeOverride} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -313,7 +319,7 @@ function dealInfo(r: FlyerSearchResult) {
   return { storeName: r.storeName, storeLogo: r.storeLogo, priceText: r.priceText, name: r.name, saleStory: r.saleStory, regularCents: r.regularCents, validTo: r.validTo, flippUrl: r.flippUrl };
 }
 
-function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pref: UnitPreference }) {
+function ResultRow({ r, typed, pref, kind }: { r: FlyerSearchResult; typed: string; pref: UnitPreference; kind?: Kind }) {
   return (
     <div className="flex gap-3 border-line p-3 [&:not(:first-child)]:border-t">
       <PhotoButton src={r.imageUrl} info={dealInfo(r)} className="h-[5.25rem] w-[5.25rem] rounded-2xl ring-1 ring-line" />
@@ -346,6 +352,11 @@ function ResultRow({ r, typed, pref }: { r: FlyerSearchResult; typed: string; pr
           </div>
           <AddButton name={r.product?.name ?? typed} onList={r.product?.onList ?? false} />
         </div>
+        {(!r.sizeKnown || r.sizeOverride) && (
+          <div className="mt-2">
+            <SizeEditor flyerKey={r.flyerKey} storeName={r.storeName} current={r.sizeOverride} defaultUnit={kind === "volume" ? "L" : "kg"} />
+          </div>
+        )}
       </div>
     </div>
   );

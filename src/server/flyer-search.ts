@@ -29,6 +29,10 @@ export interface FlyerSearchResult {
   priceCents: number;
   price: NormalizedPrice;
   sizeKnown: boolean;
+  /** to remember a size for it (flyers.ts setFlyerSize) */
+  flyerKey: string;
+  /** the size the household entered for it, if any */
+  sizeOverride: PackSize | null;
   saleStory: string | null;
   regularCents: number | null;
   validTo: string | null;
@@ -155,6 +159,8 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       priceCents: it.parsed.input.priceCents,
       price,
       sizeKnown: it.parsed.sizeKnown || override !== null,
+      flyerKey: key,
+      sizeOverride: override,
       saleStory: it.saleStory,
       regularCents: it.regularCents,
       validTo: it.validTo,

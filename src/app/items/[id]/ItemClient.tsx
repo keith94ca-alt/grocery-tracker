@@ -10,20 +10,18 @@ import {
   deleteProductAction,
   forgetBarcodeAction,
   mergeProductAction,
-  setFlyerSizeAction,
   setMatchAction,
   updateProductAction,
 } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { PhotoButton } from "@/components/PhotoViewer";
+import SizeEditor from "@/components/SizeEditor";
 import { BAR_BUTTON, BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, LINK_BUTTON, Note, OtherUnit, PriceTag, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
 import { formatCode } from "@/core/barcode";
 import type { UnitPreference } from "@/core/prices";
 import { packLabel } from "@/core/flyer";
 import { findByName } from "@/core/names";
-import { parseOptionalSize } from "@/core/price-entry";
-import type { UnitCode } from "@/core/units";
 import type { SpecialView } from "@/server/pricing";
 
 function useAction() {
@@ -57,14 +55,8 @@ export function AddToListButton({ name, onList }: { name: string; onList: boolea
   );
 }
 
-const SIZE_UNITS = ["g", "kg", "lb", "oz", "mL", "L"] as const;
-
 export function SpecialRow({ special: s, productId, pref }: { special: SpecialView; productId: number; pref: UnitPreference }) {
   const { pending, error, run } = useAction();
-  const [sizing, setSizing] = useState(false);
-  const [amount, setAmount] = useState(s.sizeOverride ? String(s.sizeOverride.quantity) : "");
-  const [unit, setUnit] = useState<UnitCode>(s.sizeOverride?.unit ?? "g");
-  const [sizeError, setSizeError] = useState<string | null>(null);
   const needsSize = !s.sizeKnown || s.judgement.verdict === "unknown";
 
   return (
@@ -113,39 +105,18 @@ export function SpecialRow({ special: s, productId, pref }: { special: SpecialVi
         <button type="button" className={BTN_SMALL} disabled={pending} onClick={() => run(() => setMatchAction(productId, s.flyerKey, "rejected"))}>
           Not this item
         </button>
-        {(needsSize || s.sizeOverride) && (
-          <button type="button" className={BTN_SMALL} onClick={() => setSizing(!sizing)}>
-            {s.sizeOverride ? "Change size" : "Add size to compare"}
-          </button>
-        )}
         {s.pageUrl && (
           <a href={s.pageUrl} target="_blank" rel="noreferrer" className={BTN_SMALL}>
             Flyer ↗
           </a>
         )}
       </div>
-      {sizing && (
-        <form
-          className="mt-2 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const size = parseOptionalSize(amount, unit);
-            setSizeError(size.ok ? null : size.error);
-            if (size.ok) run(() => setFlyerSizeAction(s.flyerKey, s.storeName, size.size), () => setSizing(false));
-          }}
-        >
-          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Size" aria-label="Size" className={`${INPUT} h-11! w-24!`} />
-          <select value={unit} onChange={(e) => setUnit(e.target.value as UnitCode)} aria-label="Unit" className={`${INPUT} h-11! w-24!`}>
-            {SIZE_UNITS.map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
-          <button className={`${BTN} h-11`} disabled={pending}>
-            Save
-          </button>
-        </form>
+      {(needsSize || s.sizeOverride) && (
+        <div className="mt-2">
+          <SizeEditor flyerKey={s.flyerKey} storeName={s.storeName} current={s.sizeOverride} />
+        </div>
       )}
-      {(sizeError ?? error) && <p className="mt-1 text-[14px] text-bad">{sizeError ?? error}</p>}
+      {error && <p className="mt-1 text-[14px] text-bad">{error}</p>}
     </div>
   );
 }
