@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonths, formatDate, isIsoDate, localDate, specialEnds, v1TimestampToDate } from "./dates";
+import { addMonths, formatDate, isIsoDate, localDate, meantPastDate, specialEnds, v1TimestampToDate } from "./dates";
 
 describe("localDate", () => {
   it("uses Toronto time, not UTC (10 PM Dec 10 EST is Dec 11 UTC)", () => {
@@ -53,5 +53,32 @@ describe("specialEnds", () => {
     expect(specialEnds("2026-12-30", today)).toBe("ended");
     expect(specialEnds(null, today)).toBeNull();
     expect(specialEnds("soon", today)).toBeNull();
+  });
+});
+
+describe("meantPastDate", () => {
+  it("only the day changed on Jan 1 (Keith's 29/01/2027): Dec 29 last year", () => {
+    expect(meantPastDate("2027-01-29", "2027-01-01")).toBe("2026-12-29");
+  });
+  it("month changed too: the same date last year", () => {
+    expect(meantPastDate("2027-12-29", "2027-01-01")).toBe("2026-12-29");
+    expect(meantPastDate("2027-06-15", "2027-01-01")).toBe("2026-06-15");
+  });
+  it("later in the year: the day typed ahead of today means last month", () => {
+    expect(meantPastDate("2027-03-20", "2027-03-05")).toBe("2027-02-20");
+  });
+  it("today or earlier: nothing to fix", () => {
+    expect(meantPastDate("2027-01-01", "2027-01-01")).toBeNull();
+    expect(meantPastDate("2026-12-29", "2027-01-01")).toBeNull();
+  });
+  it("still in the future after stepping back: no guess", () => {
+    expect(meantPastDate("2028-06-01", "2027-01-01")).toBeNull();
+  });
+  it("a day that doesn't exist a month back is clamped (Mar 31 -> Feb 28)", () => {
+    expect(meantPastDate("2027-03-31", "2027-03-10")).toBe("2027-02-28");
+  });
+  it("junk", () => {
+    expect(meantPastDate("2027-13-01", "2027-01-01")).toBeNull();
+    expect(meantPastDate("", "2027-01-01")).toBeNull();
   });
 });

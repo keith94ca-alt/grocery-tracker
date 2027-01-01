@@ -6,7 +6,7 @@ import { deletePriceAction, findBarcodeAction, savePriceAction, skipListItemActi
 import { callAction } from "@/app/call-action";
 import { BTN_SECONDARY, BTN_TAG, Card, INPUT, LABEL, Note, PILL, PILL_OFF, PILL_ON, SignPrice, StoreIcon, VerdictPill } from "@/components/ui";
 import { formatCode } from "@/core/barcode";
-import { localDate, specialEnds } from "@/core/dates";
+import { formatDate, localDate, meantPastDate, specialEnds } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { matchesProduct } from "@/core/match";
 import { findByName, nameKey, storeKey } from "@/core/names";
@@ -179,8 +179,14 @@ export default function LogForm({
   // Local stores first (most recent first), then out-of-town ones.
   const recentStores = [...stores.filter((s) => s.local), ...stores.filter((s) => !s.local)].slice(0, 6);
 
+  // A date after today: say so in words and offer the date that was probably meant (no browser popup).
+  const today = localDate();
+  const futureDate = paidOn > today;
+  const meant = meantPastDate(paidOn, today);
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (futureDate) return document.getElementById("log-date")?.focus();
     if (size && !size.ok) return setError(size.error);
     if (boughtBad) return setError("Can't read how much you bought. Type a number, or leave it empty.");
     if (question && !askNow) {
@@ -491,9 +497,33 @@ export default function LogForm({
         </div>
         <label className="block">
           <span className={LABEL}>Date</span>
-          <input type="date" className={INPUT} value={paidOn} max={localDate()} onChange={(e) => setPaidOn(e.target.value)} required />
+          <input
+            id="log-date"
+            type="date"
+            className={`${INPUT} ${futureDate ? "border-bad! focus:ring-bad/15!" : ""}`}
+            value={paidOn}
+            onChange={(e) => setPaidOn(e.target.value)}
+            aria-invalid={futureDate}
+            aria-describedby={futureDate ? "log-date-problem" : undefined}
+            required
+          />
         </label>
       </div>
+      {futureDate && (
+        <div id="log-date-problem" role="alert" className="rounded-2xl bg-bad-bg px-4 py-3 text-[15px] leading-snug text-bad">
+          <b>{formatDate(paidOn, today)} hasn&apos;t happened yet.</b> Pick the day you paid.
+          <div className="mt-2 flex flex-wrap gap-2">
+            {meant && (
+              <button type="button" onClick={() => setPaidOn(meant)} className="inline-flex h-11 items-center rounded-xl bg-bad px-4 text-[15px] font-bold text-white active:opacity-80">
+                Use {formatDate(meant, today)}
+              </button>
+            )}
+            <button type="button" onClick={() => setPaidOn(today)} className="inline-flex h-11 items-center rounded-xl border-[1.5px] border-bad/40 bg-card px-4 text-[15px] font-bold text-bad active:opacity-80">
+              Today
+            </button>
+          </div>
+        </div>
+      )}
 
       <label className="block">
         <span className={LABEL}>Note (optional)</span>

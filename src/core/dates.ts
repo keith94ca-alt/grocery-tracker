@@ -58,6 +58,20 @@ export function formatDate(date: string, today: string = localDate()): string {
 }
 
 /**
+ * The past date someone most likely meant when the date box says a future
+ * one. The box starts on today, so:
+ * - only the day changed ("29" on Jan 1, 2027 gives Jan 29, 2027): last month's, Dec 29, 2026;
+ * - the month changed too (Dec 29, 2027): the same date last year, Dec 29, 2026.
+ * Null when it's not in the future, or when even that is still ahead.
+ */
+export function meantPastDate(date: string, today: string = localDate()): string | null {
+  if (!isIsoDate(date) || date <= today) return null;
+  const sameMonth = date.slice(0, 7) === today.slice(0, 7);
+  const back = addMonths(date, sameMonth ? -1 : -12);
+  return back <= today ? back : null;
+}
+
+/**
  * How long a flyer price lasts, for the label next to it: days left when it
  * ends within the week, otherwise the date. Null when unknown.
  */
