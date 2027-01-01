@@ -2,6 +2,7 @@ import "server-only";
 import { FLYER_PARSER_VERSION, type FlyerItem, toFlyerItem } from "@/core/flyer";
 import { flyerWeekStart, isRunning } from "@/core/flyer-week";
 import { includedFlyerStores } from "@/core/flyer-stores";
+import { MANUAL_PREFIX } from "@/core/manual-flyer";
 import { flyerKey } from "@/core/match";
 import { logoKey } from "@/core/store-icons";
 import { db } from "./db";
@@ -169,7 +170,10 @@ export async function refreshFlyers(opts: { force?: boolean } = {}) {
   const started = new Date();
   const r = await ensureFlyerQueries(queries, { force: true });
   if (r.failed === 0) {
-    await db.flyerItem.deleteMany({ where: { weekId: week.id, OR: [{ readAt: null }, { readAt: { lt: started } }] } });
+    // Flyers posted by hand (core/manual-flyer) aren't refetched from Flipp, so they stay.
+    await db.flyerItem.deleteMany({
+      where: { weekId: week.id, NOT: { flippId: { startsWith: MANUAL_PREFIX } }, OR: [{ readAt: null }, { readAt: { lt: started } }] },
+    });
     await setSetting("flyerParser", String(FLYER_PARSER_VERSION));
   }
   return r;

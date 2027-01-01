@@ -1,6 +1,6 @@
 import "server-only";
 import { localDate } from "@/core/dates";
-import { flippItemUrl, isBulkPack } from "@/core/flyer";
+import { dealUrl, isBulkPack } from "@/core/flyer";
 import { matchesProduct } from "@/core/match";
 import { type NormalizedPrice, type PackSize, type PriceInput, normalize, toKind } from "@/core/prices";
 import { type Kind, type UnitCode, isUnitCode, kindOf } from "@/core/units";
@@ -173,7 +173,7 @@ export async function priceProducts(
         validTo: item.validTo,
         imageUrl: item.imageUrl,
         pageUrl: item.pageUrl,
-        flippUrl: flippItemUrl(item.flippId, item.name, settings.postalCode),
+        flippUrl: dealUrl(item.flippId, item.name, settings.postalCode, item.pageUrl),
         storeLogo: item.merchantLogo,
         regularCents: item.regularCents,
         input:

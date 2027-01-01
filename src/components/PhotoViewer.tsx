@@ -15,7 +15,7 @@ export interface DealInfo {
   saleStory?: string | null;
   regularCents?: number | null;
   validTo?: string | null;
-  /** the item on Flipp */
+  /** the item on Flipp (or the flyer image for a store Flipp doesn't carry) */
   flippUrl?: string | null;
 }
 
@@ -152,7 +152,7 @@ function Viewer({ src, info, onClosed }: { src: string; info: DealInfo; onClosed
                 rel="noreferrer"
                 className={`${BTN} mt-4 w-full`}
               >
-                Open in Flipp
+                {/flipp\.com/.test(info.flippUrl) ? "Open in Flipp" : "Open the flyer"}
                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
                 </svg>

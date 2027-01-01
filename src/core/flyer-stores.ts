@@ -6,7 +6,7 @@
 const GROCERY_CHAINS = [
   "no frills", "freshco", "walmart", "loblaws", "metro", "farm boy", "costco", "real canadian superstore",
   "food basics", "fortinos", "zehrs", "sobeys", "giant tiger", "your independent grocer", "foodland",
-  "t&t", "longos", "longo's", "wholesale club", "adonis",
+  "t&t", "longos", "longo's", "wholesale club", "adonis", "ethnic supermarket",
 ];
 
 export function isDefaultFlyerStore(merchant: string): boolean {

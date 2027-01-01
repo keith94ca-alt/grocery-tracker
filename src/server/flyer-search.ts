@@ -1,5 +1,7 @@
 import "server-only";
-import { type FlyerItem, flippItemUrl, packLabel, toFlyerItem } from "@/core/flyer";
+import { type FlyerItem, dealUrl, packLabel, toFlyerItem } from "@/core/flyer";
+import { MANUAL_PREFIX } from "@/core/manual-flyer";
+import type { UnitCode } from "@/core/units";
 import { type Comparison, compareItems } from "@/core/compare";
 import { bestProductFor, sortByUnitPrice } from "@/core/flyer-search";
 import { includedFlyerStores } from "@/core/flyer-stores";
@@ -72,6 +74,29 @@ async function fetchFlyers(query: string, weekId: number, postalCode: string): P
   return items;
 }
 
+/** This week's hand-posted flyer items whose name has the search in it. */
+async function manualMatches(weekId: number, query: string): Promise<FlyerItem[]> {
+  const rows = await db.flyerItem.findMany({ where: { weekId, flippId: { startsWith: MANUAL_PREFIX } } });
+  return rows
+    .filter((r) => matchesProduct(r.name, query) || nameKey(r.name).includes(nameKey(query)))
+    .map((r) => ({
+      flippId: r.flippId,
+      name: r.name,
+      storeName: r.storeName,
+      priceText: r.priceText,
+      parsed: { input: { priceCents: r.priceCents, quantity: r.quantity, unit: r.unit as UnitCode }, source: "item" as const, sizeKnown: r.sizeKnown },
+      normalized: { kind: r.kind as NormalizedPrice["kind"], centsPerCanonical: r.centsPerCanonical },
+      saleStory: r.saleStory,
+      validFrom: r.validFrom,
+      validTo: r.validTo,
+      imageUrl: r.imageUrl,
+      pageUrl: r.pageUrl,
+      merchantLogo: r.merchantLogo,
+      regularCents: r.regularCents,
+      multiBuy: r.multiBuy,
+    }));
+}
+
 /** Search this week's flyers for anything, judged against what we pay when it's something we buy. */
 export async function searchFlyers(rawQuery: string, settings: AppSettings): Promise<FlyerSearch> {
   const query = normalizeQuery(rawQuery).slice(0, 80);
@@ -99,6 +124,8 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
     console.warn("[flyers] search failed:", String(e));
     return { ...empty, items, usual, error: "Couldn't reach Flipp. Check your connection and try again." };
   }
+  // Flyers posted by hand (stores Flipp doesn't carry) are only in our database.
+  found = [...found, ...(await manualMatches(week.id, query))];
 
   const included = includedFlyerStores([...new Set(found.map((i) => i.storeName))], settings.flyerStores);
   const ruleMap = new Map(rules.map((r) => [`${r.productId}|${r.flyerKey}`, r.status]));
@@ -132,7 +159,7 @@ export async function searchFlyers(rawQuery: string, settings: AppSettings): Pro
       regularCents: it.regularCents,
       validTo: it.validTo,
       imageUrl: it.imageUrl,
-      flippUrl: flippItemUrl(it.flippId, it.name, settings.postalCode),
+      flippUrl: dealUrl(it.flippId, it.name, settings.postalCode, it.pageUrl),
       product: match ? { id: match.id, name: match.name, onList: onList.has(match.id) } : null,
       judgement: match ? judge(price, match.pricing.baseline, settings.verdict, match.pricing.packSize) : null,
       pack: packLabel(it.parsed.input, it.multiBuy),

@@ -16,7 +16,8 @@ export const FLYER_PARSER_VERSION = 2;
 
 /** The subset of Flipp's item JSON we use. */
 export interface RawFlippItem {
-  id: number;
+  /** Flipp's number; a string for flyers posted by hand (core/manual-flyer) */
+  id: number | string;
   name?: string | null;
   current_price?: number | string | null;
   original_price?: number | string | null;
@@ -204,7 +205,7 @@ export function packLabel(input: PriceInput, multiBuy = 1): string | null {
 }
 
 export interface FlyerItem {
-  flippId: number;
+  flippId: number | string;
   name: string;
   storeName: string;
   priceText: string;
@@ -275,6 +276,11 @@ export function toFlyerItem(raw: RawFlippItem): FlyerItem | null {
     regularCents: regularCents(raw, multiBuy),
     multiBuy,
   };
+}
+
+/** Where a deal's "open" button goes: the item on Flipp, or the flyer itself for a store Flipp doesn't carry. */
+export function dealUrl(flippId: string | number, name: string, postalCode: string, pageUrl: string | null): string {
+  return String(flippId).startsWith("m:") && pageUrl ? pageUrl : flippItemUrl(flippId, name, postalCode);
 }
 
 /** The item on flipp.com; on a phone with the Flipp app it opens in the app. */

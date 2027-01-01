@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Card, Empty, Note, PageHeader, Section, StoreIcon } from "@/components/ui";
+import { BTN_SECONDARY, Card, Empty, Note, PageHeader, Section, StoreIcon } from "@/components/ui";
 import { formatDate, specialEnds } from "@/core/dates";
 import { findLogo } from "@/core/store-icons";
 import { getStoreLogos } from "@/server/flyers";
 import { getSettings } from "@/server/settings";
+import { getManualStoreFlyer } from "@/server/manual-flyers";
 import { getStoreSpecials } from "@/server/specials";
 import { type StoreFlyer, getStoreFlyer } from "@/server/store-flyer";
 import { DealCard, SpecialsItem } from "../cards";
@@ -15,11 +16,10 @@ export const dynamic = "force-dynamic";
 export default async function StoreSpecialsPage({ params }: { params: Promise<{ store: string }> }) {
   const storeName = decodeURIComponent((await params).store).slice(0, 100);
   const settings = await getSettings();
-  const [ours, logos, flyer] = await Promise.all([
-    getStoreSpecials(storeName, settings),
-    getStoreLogos(),
-    getStoreFlyer(storeName, settings.postalCode).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))),
-  ]);
+  const [ours, logos, manual] = await Promise.all([getStoreSpecials(storeName, settings), getStoreLogos(), getManualStoreFlyer(storeName)]);
+  // Stores that aren't on Flipp have their flyer posted to the app instead.
+  const flyer =
+    manual ?? (await getStoreFlyer(storeName, settings.postalCode).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e)))));
   const name = flyer instanceof Error || !flyer ? storeName : flyer.storeName;
   const logo = findLogo(logos, storeName) ?? ((flyer && !(flyer instanceof Error) && flyer.logo) || null);
   const pref = settings.unitPref;
@@ -55,11 +55,20 @@ export default async function StoreSpecialsPage({ params }: { params: Promise<{ 
         ) : !flyer ? (
           <Empty>{name} has no flyer near {settings.postalCode.slice(0, 3)} this week.</Empty>
         ) : (
-          <StoreFlyerGrid items={flyer.items} storeName={name} storeLogo={logo} />
+          <>
+            {manual?.flyerUrl && (
+              <a href={manual.flyerUrl} target="_blank" rel="noreferrer" className={`${BTN_SECONDARY} mb-3 w-full`}>
+                See the flyer itself ↗
+              </a>
+            )}
+            <StoreFlyerGrid items={flyer.items} storeName={name} storeLogo={logo} />
+          </>
         )}
       </Section>
       <p className="mt-2 text-[13.5px] leading-snug text-muted">
-        Tap a photo to see it bigger and open it in Flipp. <Link href="/specials" className="underline underline-offset-2">All stores</Link>
+        {manual
+          ? `${name} isn't on Flipp: its flyer is read from the store's website each week. Check a price against the flyer itself before a special trip.`
+          : "Tap a photo to see it bigger and open it in Flipp."} <Link href="/specials" className="underline underline-offset-2">All stores</Link>
       </p>
     </>
   );
