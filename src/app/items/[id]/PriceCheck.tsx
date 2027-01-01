@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, INPUT, PILL, PILL_OFF, PILL_ON, SignPrice, UnitPrice } from "@/components/ui";
 import { type EntryForm, buildPriceInput, parseOptionalSize } from "@/core/price-entry";
 import { type NormalizedPrice, type PackSize, type UnitPreference, formatUnitPrice, normalize } from "@/core/prices";
@@ -79,6 +79,7 @@ export default function PriceCheck({
   packSize,
   unitPref,
   verdictSettings,
+  focus = false,
 }: {
   productId: number | null;
   /** what to call it when logging (new items are created) */
@@ -90,8 +91,19 @@ export default function PriceCheck({
   packSize: PackSize | null;
   unitPref: UnitPreference;
   verdictSettings: VerdictSettings;
+  /** opened from a scan: bring the price box up, ready to type */
+  focus?: boolean;
 }) {
   const chipList = chips ?? CHIPS[kind];
+  const priceBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!focus) return;
+    const el = priceBox.current;
+    if (!el) return;
+    el.closest("section")?.scrollIntoView({ block: "start" });
+    // preventScroll: the section is already in view; a focus scroll would hide its heading under the keyboard
+    el.focus({ preventScroll: true });
+  }, [focus]);
   const [chip, setChip] = useState<Chip>(chipList[0]!);
   const [price, setPrice] = useState("");
   const [amount, setAmount] = useState("");
@@ -154,6 +166,7 @@ export default function PriceCheck({
           </span>
           <input
             className="price h-16 w-full rounded-2xl border-2 border-edge bg-card pr-3 pl-9 text-[32px] outline-none placeholder:text-[19px] placeholder:font-medium placeholder:tracking-normal placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
+            ref={priceBox}
             inputMode="decimal"
             enterKeyHint="done"
             value={price}

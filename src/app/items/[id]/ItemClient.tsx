@@ -8,6 +8,7 @@ import {
   addToListAction,
   deletePackSizeAction,
   deleteProductAction,
+  forgetBarcodeAction,
   mergeProductAction,
   setFlyerSizeAction,
   setMatchAction,
@@ -15,8 +16,9 @@ import {
 } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { PhotoButton } from "@/components/PhotoViewer";
-import { BAR_BUTTON, BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, Note, OtherUnit, PriceTag, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
+import { BAR_BUTTON, BTN, BTN_SECONDARY, BTN_SMALL, Card, Ends, INPUT, LABEL, LINK_BUTTON, Note, OtherUnit, PriceTag, RegularPrice, StoreIcon, UnitPrice, VerdictPill } from "@/components/ui";
 import type { ActionResult } from "@/core/action-result";
+import { formatCode } from "@/core/barcode";
 import type { UnitPreference } from "@/core/prices";
 import { packLabel } from "@/core/flyer";
 import { findByName } from "@/core/names";
@@ -284,5 +286,35 @@ export function ItemEditor({
       </div>
       {error && <Note tone="bad">{error}</Note>}
     </Card>
+  );
+}
+
+/** The barcodes that open this item, each with a way to forget it (scanned onto the wrong item). */
+export function Barcodes({ codes }: { codes: string[] }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-muted">
+      <span>Barcode{codes.length > 1 ? "s" : ""}:</span>
+      {codes.map((c) => (
+        <span key={c} className="inline-flex items-center gap-1">
+          <span className="narrow font-semibold text-ink tabular-nums">{formatCode(c)}</span>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={`Forget barcode ${formatCode(c)}`}
+            onClick={() =>
+              start(async () => {
+                await forgetBarcodeAction(c);
+                router.refresh();
+              })
+            }
+            className={LINK_BUTTON}
+          >
+            Forget
+          </button>
+        </span>
+      ))}
+    </p>
   );
 }

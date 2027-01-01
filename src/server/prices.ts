@@ -8,6 +8,7 @@ import { MAX_PRICE_CENTS } from "@/core/price-entry";
 import { db } from "./db";
 import { UserError } from "./errors";
 import { rememberLabelCode } from "./label-codes";
+import { rememberProductCode } from "./product-codes";
 import { locked } from "./lock";
 import { findOrCreateProduct } from "./products";
 import { findOrCreateStore } from "./stores";
@@ -32,6 +33,8 @@ export interface PriceArgs {
   bought?: Amount | null;
   /** item number from a scanned in-store barcode: remembered for this item at this store */
   labelCode?: string | null;
+  /** a product's own scanned barcode (normalised): remembered for this item */
+  productCode?: string | null;
 }
 
 function validate(args: PriceArgs) {
@@ -137,6 +140,7 @@ export async function logPrice(args: PriceArgs) {
       await kindFromOnlyPrice(tx, product.id, data.kind);
       await rememberPack(tx, product.id, store.id, args);
       if (args.labelCode) await rememberLabelCode(tx, args.labelCode, store.id, product.id);
+      if (args.productCode) await rememberProductCode(tx, args.productCode, product.id);
       if (args.listItemId) await tx.listItem.deleteMany({ where: { id: args.listItemId } });
       return { price, productId: product.id };
     }),

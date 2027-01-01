@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { type ScanHit, preloadScanner } from "@/components/LiveScanner";
+import { productCode } from "@/core/barcode";
 import type { TagResult } from "@/core/tag";
 
 // The camera screen (and the barcode reader behind it) only loads when it's opened.
@@ -26,7 +27,16 @@ async function shrink(file: File): Promise<string> {
 class NotAnImage extends Error {}
 
 /** "Scan the label": scan the barcode live, take a photo, or pick one already taken, and the form gets filled in. */
-export default function TagCamera({ storeName, onRead }: { storeName: string; onRead: (r: Extract<TagResult, { ok: true }>) => void }) {
+export default function TagCamera({
+  storeName,
+  onRead,
+  onProduct,
+}: {
+  storeName: string;
+  onRead: (r: Extract<TagResult, { ok: true }>) => void;
+  /** a package's own barcode was scanned (not a price label) */
+  onProduct?: (text: string, format: string) => void;
+}) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +97,7 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
 
   return (
     <div>
-      <p className="mb-1.5 text-[14px] font-bold">{busy ? "Reading the label…" : "Fill this in from the price label (meat, deli)"}</p>
+      <p className="mb-1.5 text-[14px] font-bold">{busy ? "Reading the label…" : "Fill this in from a barcode (price label or package)"}</p>
       <button
         type="button"
         disabled={busy}
@@ -124,11 +134,12 @@ export default function TagCamera({ storeName, onRead }: { storeName: string; on
       {error && <p className="mt-1.5 text-[14px] font-semibold text-bad">{error}</p>}
       {scanning && (
         <LiveScanner
-          hint="Fill the box with the barcode on the price label"
-          accept={(_text, price) => (price ? "done" : "That's a product barcode. This reads the store's price label on meat and deli (packaged goods are coming).")}
+          hint="Fill the box with the barcode: the price label, or the package"
+          accept={(text, price, format) => (price || (onProduct && productCode(text, format)) ? "done" : "That barcode can't be used. Try the price label or the package's barcode.")}
           onHit={(hit) => {
             setScanning(false);
-            void run(() => send(hit.frame.split(",")[1]!, hit));
+            if (hit.price) void run(() => send(hit.frame.split(",")[1]!, hit));
+            else onProduct?.(hit.text, hit.format);
           }}
           onClose={(why) => {
             setScanning(false);

@@ -37,6 +37,7 @@ model Product {
   listItems ListItem[]
   matchRules MatchRule[]
   labelCodes LabelCode[]
+  productCodes ProductCode[]
 }
 
 /// A price the household actually paid, stored as stated
@@ -206,6 +207,18 @@ model LabelCode {
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([storeId, code])
+}
+
+/// A product's own barcode (UPC/EAN), the same at every store. `code` is
+/// normalised (core/barcode.ts): 13 digits, or 8 for EAN-8.
+model ProductCode {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique
+  productId Int
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
 }
 
 /// A phone/browser that turned on "Thursday deals" (standard Web Push).

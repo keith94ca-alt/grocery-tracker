@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { deletePriceAction, savePriceAction, skipListItemAction } from "@/app/actions";
+import { deletePriceAction, findBarcodeAction, savePriceAction, skipListItemAction } from "@/app/actions";
 import { callAction } from "@/app/call-action";
 import { BTN_SECONDARY, BTN_TAG, Card, INPUT, LABEL, Note, PILL, PILL_OFF, PILL_ON, SignPrice, StoreIcon, VerdictPill } from "@/components/ui";
+import { formatCode } from "@/core/barcode";
 import { localDate, specialEnds } from "@/core/dates";
 import { AMOUNT_UNITS, PER_UNITS, buildPriceInput, parseAmount, parseOptionalSize, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
 import { matchesProduct } from "@/core/match";
@@ -95,6 +96,28 @@ export default function LogForm({
   const [fromLabel, setFromLabel] = useState<{ summary: string; warnings: string[]; notes: string[]; missing: boolean; name: string | null } | null>(null);
   /** the store's item number from a scanned barcode: saved with the price, so next time the item fills itself in */
   const [labelCode, setLabelCode] = useState<string | null>(null);
+  /** a package's own barcode: remembered for the item this price is saved for */
+  const [barcode, setBarcode] = useState<{ code: string; known: string | null; suggestion: string | null } | null>(null);
+  const [barcodeError, setBarcodeError] = useState<string | null>(null);
+
+  async function applyBarcode(text: string, format: string) {
+    setBarcodeError(null);
+    const r = await findBarcodeAction(text, format).catch(() => null);
+    if (!r) return setBarcodeError("No signal: the barcode can't be looked up. Type the item instead.");
+    if (!r.ok) return setBarcodeError(r.error);
+    const known = r.data.product?.name ?? null;
+    setBarcode({ code: r.data.code, known, suggestion: null });
+    if (known) {
+      setProductName(known);
+      prefill(known, storeName);
+      return;
+    }
+    // New: a name from Open Food Facts if it answers quickly, offered (never filled in without asking)
+    fetch(`/api/barcode-name?code=${r.data.code}`, { signal: AbortSignal.timeout(4000) })
+      .then((x) => x.json())
+      .then((j: { name: string | null }) => j.name && setBarcode((b) => (b && b.code === r.data.code ? { ...b, suggestion: j.name } : b)))
+      .catch(() => {});
+  }
 
   function applyLabel(r: Extract<TagResult, { ok: true }>) {
     setForm(r.form);
@@ -180,6 +203,7 @@ export default function LogForm({
         clientKey,
         bought,
         labelCode: labelCode && store ? labelCode : null,
+        productCode: barcode ? barcode.code : null,
       }));
       if (!r.ok) {
         setError(r.error);
@@ -292,7 +316,25 @@ export default function LogForm({
       </Card>
 
       <Card className="space-y-4 p-4">
-      <TagCamera storeName={storeName} onRead={applyLabel} />
+      <TagCamera storeName={storeName} onRead={applyLabel} onProduct={(text, format) => void applyBarcode(text, format)} />
+      {barcodeError && <Note tone="bad">{barcodeError}</Note>}
+      {barcode && (
+        <Note>
+          <b className="font-semibold">Barcode {formatCode(barcode.code)}</b>
+          {barcode.known ? (
+            <>: that&apos;s {barcode.known}.</>
+          ) : (
+            <>
+              : new. It&apos;ll be remembered for the item you save this price for.
+              {barcode.suggestion && !productName.trim() && (
+                <button type="button" onClick={() => setProductName(barcode.suggestion!)} className="mt-1.5 flex min-h-11 w-full items-center gap-2 rounded-xl bg-card px-3 text-left active:opacity-70">
+                  <span className="text-muted">Use</span> <b className="min-w-0 flex-1 truncate">{barcode.suggestion}</b>
+                </button>
+              )}
+            </>
+          )}
+        </Note>
+      )}
       {fromLabel && (
         <Note tone={fromLabel.warnings.length ? "bad" : undefined}>
           <b className="font-semibold">From the label: {fromLabel.summary}.</b>{" "}

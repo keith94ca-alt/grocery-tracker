@@ -2,6 +2,7 @@
  * Full household backup (JSON). Prices are stored as entered; normalized
  * values are recomputed on restore, so a backup can't carry bad math.
  */
+import { productCode } from "./barcode";
 import { isIsoDate } from "./dates";
 import { nameKey, storeKey } from "./names";
 import { type Amount, isAmount } from "./quantity";
@@ -49,6 +50,8 @@ export interface Backup {
   flyerSizes: { flyerKey: string; storeName: string; quantity: number; unit: string }[];
   /** item numbers from in-store barcodes (added Dec 2026; optional in older backups) */
   labelCodes: { storeId: number; code: string; productId: number }[];
+  /** products' own barcodes (added Jan 2027; optional in older backups) */
+  productCodes: { code: string; productId: number }[];
   settings: { key: string; value: string }[];
 }
 
@@ -203,6 +206,11 @@ export function parseBackup(raw: unknown): ParseResult {
       if (!/^\d{5}$/.test(code)) throw new Invalid(`label code ${i + 1}: bad code`);
       return { storeId: store(c, `label code ${i + 1}`), code, productId: product(c, `label code ${i + 1}`) };
     });
+    const productCodes = (raw.productCodes === undefined ? [] : arr(raw, "productCodes")).map((c, i) => {
+      const code = str(c, "code", `barcode ${i + 1}`);
+      if (productCode(code) !== code) throw new Invalid(`barcode ${i + 1}: bad code`);
+      return { code, productId: product(c, `barcode ${i + 1}`) };
+    });
     const settings = arr(raw, "settings").map((s, i) => ({ key: str(s, "key", `setting ${i + 1}`), value: str(s, "value", `setting ${i + 1}`, true) }));
 
     const unique = <T,>(items: T[], key: (t: T) => string, what: string) => {
@@ -226,6 +234,7 @@ export function parseBackup(raw: unknown): ParseResult {
         matchRules: firstOfEach(matchRules, (m) => `${m.productId}|${m.flyerKey}`),
         flyerSizes,
         labelCodes: firstOfEach(labelCodes, (c) => `${c.storeId}|${c.code}`),
+        productCodes: firstOfEach(productCodes, (c) => c.code),
         settings,
       },
     };

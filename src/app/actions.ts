@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import type { ActionResult } from "@/core/action-result";
 import { buildPriceInput, type EntryForm, type EntryMode, type PerUnit } from "@/core/price-entry";
+import { productCode } from "@/core/barcode";
 import { isAmount } from "@/core/quantity";
 import { isUnitCode, kindOf } from "@/core/units";
 import { attempt } from "@/server/action";
@@ -10,6 +11,7 @@ import { UserError } from "@/server/errors";
 import { setFlyerSize, setMatchRule } from "@/server/flyers";
 import { addToList, removeFromList, setChecked } from "@/server/list";
 import { deletePackSize, deletePrice, logPrice, updatePrice } from "@/server/prices";
+import { findByProductCode, forgetProductCode, linkProductCode } from "@/server/product-codes";
 import { deleteProduct, mergeProducts, updateProduct } from "@/server/products";
 
 const refreshAll = () => revalidatePath("/", "layout");
@@ -54,6 +56,7 @@ export interface SavePriceArgs {
   clientKey: string;
   bought: { quantity: number; unit: string } | null;
   labelCode?: string | null;
+  productCode?: string | null;
 }
 
 const MODES: EntryMode[] = ["total", "per", "each", "multi"];
@@ -89,6 +92,7 @@ export async function savePriceAction(raw: SavePriceArgs): Promise<ActionResult<
       clientKey: text(raw.clientKey, 60) || null,
       bought: raw.bought && isAmount(raw.bought) ? raw.bought : null,
       labelCode: typeof raw.labelCode === "string" && /^\d{5}$/.test(raw.labelCode) ? raw.labelCode : null,
+      productCode: typeof raw.productCode === "string" ? productCode(raw.productCode) : null,
     };
     const r = raw.editId ? await updatePrice(id(raw.editId), args) : await logPrice(args);
     refreshAll();
@@ -162,6 +166,32 @@ export async function setFlyerSizeAction(
 export async function deletePackSizeAction(packId: number): Promise<ActionResult> {
   return attempt(async () => {
     await deletePackSize(id(packId));
+    refreshAll();
+    return undefined;
+  });
+}
+
+/** A scanned product barcode: the item it's remembered for, if any. */
+export async function findBarcodeAction(raw: string, format?: string): Promise<ActionResult<{ code: string; product: { id: number; name: string } | null }>> {
+  return attempt(async () => {
+    const code = productCode(text(raw, 20), text(format, 10) || null);
+    if (!code) throw new UserError("That isn't a product barcode");
+    return { code, product: await findByProductCode(code) };
+  });
+}
+
+/** "This barcode is …": remembered for that item (made if it's new). */
+export async function linkBarcodeAction(code: string, name: string): Promise<ActionResult<{ productId: number; name: string }>> {
+  return attempt(async () => {
+    const r = await linkProductCode(text(code, 14), text(name));
+    refreshAll();
+    return r;
+  });
+}
+
+export async function forgetBarcodeAction(code: string): Promise<ActionResult> {
+  return attempt(async () => {
+    await forgetProductCode(text(code, 14));
     refreshAll();
     return undefined;
   });

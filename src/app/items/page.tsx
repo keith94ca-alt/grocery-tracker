@@ -6,6 +6,7 @@ import { nameKey } from "@/core/names";
 import { formatUnitPrice } from "@/core/prices";
 import { getProductSummaries } from "@/server/queries";
 import { getSettings } from "@/server/settings";
+import ProductScan from "@/components/ProductScan";
 import ItemsFilter from "./ItemsFilter";
 
 export default async function ItemsPage() {
@@ -34,7 +35,7 @@ export default async function ItemsPage() {
       {products.length === 0 ? (
         <Empty>No items yet. Add one to the shopping list or log a price.</Empty>
       ) : (
-        <ItemsFilter names={products.map((p) => nameKey(p.name))}>
+        <ItemsFilter names={products.map((p) => nameKey(p.name))} scan={<ProductScan names={products.map((p) => p.name)} />}>
           {categories.map((cat) => (
             <Section key={cat} title={cat}>
               <Card>

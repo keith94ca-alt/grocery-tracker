@@ -3,7 +3,7 @@ import { BACKUP_APP, BACKUP_VERSION, type Backup } from "@/core/backup";
 import { db } from "./db";
 
 export async function exportBackup(): Promise<Backup> {
-  const [stores, products, prices, packSizes, listItems, matchRules, flyerSizes, settings, labelCodes] = await Promise.all([
+  const [stores, products, prices, packSizes, listItems, matchRules, flyerSizes, settings, labelCodes, productCodes] = await Promise.all([
     db.store.findMany({ orderBy: { id: "asc" } }),
     db.product.findMany({ orderBy: { id: "asc" } }),
     db.pricePaid.findMany({ orderBy: { id: "asc" } }),
@@ -13,6 +13,7 @@ export async function exportBackup(): Promise<Backup> {
     db.flyerSize.findMany({ orderBy: { id: "asc" } }),
     db.setting.findMany({ orderBy: { key: "asc" } }),
     db.labelCode.findMany({ orderBy: { id: "asc" } }),
+    db.productCode.findMany({ orderBy: { id: "asc" } }),
   ]);
   return {
     app: BACKUP_APP,
@@ -40,6 +41,7 @@ export async function exportBackup(): Promise<Backup> {
     matchRules: matchRules.map((m) => ({ productId: m.productId, flyerKey: m.flyerKey, status: m.status })),
     flyerSizes: flyerSizes.map((f) => ({ flyerKey: f.flyerKey, storeName: f.storeName, quantity: f.quantity, unit: f.unit })),
     labelCodes: labelCodes.map((c) => ({ storeId: c.storeId, code: c.code, productId: c.productId })),
+    productCodes: productCodes.map((c) => ({ code: c.code, productId: c.productId })),
     settings: settings.map((s) => ({ key: s.key, value: s.value })),
   };
 }

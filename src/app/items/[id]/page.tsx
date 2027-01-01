@@ -9,21 +9,24 @@ import { findLogo } from "@/core/store-icons";
 import { judge } from "@/core/verdict";
 import { PriceChart, shown, unitLabel } from "@/components/charts";
 import { getStoreLogos } from "@/server/flyers";
+import { productCodesFor } from "@/server/product-codes";
 import type { ItemInsights } from "@/server/insights";
 import type { UnitPreference } from "@/core/prices";
 import { getProductDetail } from "@/server/queries";
 import { getSettings } from "@/server/settings";
 import { AddToListButton, DeletePackButton, HiddenMatches, ItemEditor, SpecialRow } from "./ItemClient";
 import PriceCheck, { ALL_CHIPS } from "./PriceCheck";
+import { Barcodes } from "./ItemClient";
 
 const KIND_LABEL = { mass: "by weight", volume: "by volume", count: "per item" } as const;
 
-export default async function ItemPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const fromScan = sp.check === "1";
   const productId = Number(id);
   if (!Number.isInteger(productId)) notFound();
   const settings = await getSettings();
-  const [product, logos] = await Promise.all([getProductDetail(productId, settings), getStoreLogos()]);
+  const [product, logos, barcodes] = await Promise.all([getProductDetail(productId, settings), getStoreLogos(), productCodesFor(productId)]);
   if (!product) notFound();
 
   const { baseline } = product;
@@ -95,7 +98,9 @@ export default async function ItemPage({ params }: { params: Promise<{ id: strin
           packSize={product.packSize}
           unitPref={pref}
           verdictSettings={settings.verdict}
+          focus={fromScan}
         />
+        {barcodes.length > 0 && <Barcodes codes={barcodes} />}
       </Section>
 
       <Section title={`On special this week · ${product.specials.length}`}>

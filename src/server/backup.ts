@@ -13,6 +13,7 @@ export async function restoreBackup(b: Backup) {
   await locked(() => db.$transaction(async (tx) => {
     await tx.listItem.deleteMany();
     await tx.labelCode.deleteMany();
+    await tx.productCode.deleteMany();
     await tx.matchRule.deleteMany();
     await tx.packSize.deleteMany();
     await tx.pricePaid.deleteMany();
@@ -34,6 +35,7 @@ export async function restoreBackup(b: Backup) {
     await tx.matchRule.createMany({ data: b.matchRules });
     await tx.flyerSize.createMany({ data: b.flyerSizes });
     await tx.labelCode.createMany({ data: b.labelCodes });
+    await tx.productCode.createMany({ data: b.productCodes });
     await tx.setting.createMany({ data: b.settings });
   }));
   return { stores: b.stores.length, products: b.products.length, prices: b.prices.length, listItems: b.listItems.length };

@@ -7,7 +7,7 @@ import { BAR_INPUT, Empty, BRAND_BAR } from "@/components/ui";
 import { nameKey } from "@/core/names";
 
 /** Filters the server-rendered item rows by name without a round trip. Kept in the URL, so Back brings it back. */
-export default function ItemsFilter({ names, children }: { names: string[]; children: React.ReactNode }) {
+export default function ItemsFilter({ names, scan, children }: { names: string[]; scan?: React.ReactNode; children: React.ReactNode }) {
   const [q, setQ] = useState(useSearchParams().get("q") ?? "");
   const ref = useRef<HTMLDivElement>(null);
   const needle = nameKey(q);
@@ -27,7 +27,7 @@ export default function ItemsFilter({ names, children }: { names: string[]; chil
   const typed = q.trim();
   return (
     <>
-      <div className={`${BRAND_BAR} flex`}>
+      <div className={`${BRAND_BAR} flex gap-2`}>
         <input
           value={q}
           onChange={(e) => {
@@ -39,6 +39,7 @@ export default function ItemsFilter({ names, children }: { names: string[]; chil
           aria-label="Find an item"
           className={BAR_INPUT}
         />
+        {scan}
       </div>
       {typed ? (
         <Link href={`/specials?q=${encodeURIComponent(typed)}`} className="-mt-2 mb-3 flex min-h-11 items-center text-[15px] font-semibold text-brand underline underline-offset-4">

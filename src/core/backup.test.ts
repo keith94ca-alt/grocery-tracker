@@ -27,6 +27,19 @@ describe("label codes", () => {
     expect(parseBackup({ ...structuredClone(good), labelCodes: [{ storeId: 1, code: "x", productId: 5 }] })).toMatchObject({ ok: false });
     expect(parseBackup({ ...structuredClone(good), labelCodes: [{ storeId: 7, code: "55501", productId: 5 }] })).toMatchObject({ ok: false });
   });
+
+  it("product barcodes: optional in older backups, normalised codes only, one item per code", () => {
+    const r = parseBackup(structuredClone(good));
+    expect(r.ok && r.backup.productCodes).toEqual([]);
+    const withCodes = { ...structuredClone(good), productCodes: [{ code: "0062891512345", productId: 5 }, { code: "0062891512345", productId: 5 }, { code: "96385074", productId: 5 }] };
+    const r2 = parseBackup(withCodes);
+    expect(r2.ok && r2.backup.productCodes).toEqual([{ code: "0062891512345", productId: 5 }, { code: "96385074", productId: 5 }]);
+    // not normalised (UPC-A without the leading 0), a bad check digit, an in-store code, an unknown item
+    expect(parseBackup({ ...structuredClone(good), productCodes: [{ code: "062891512345", productId: 5 }] })).toMatchObject({ ok: false });
+    expect(parseBackup({ ...structuredClone(good), productCodes: [{ code: "0062891512346", productId: 5 }] })).toMatchObject({ ok: false });
+    expect(parseBackup({ ...structuredClone(good), productCodes: [{ code: "0255501526720", productId: 5 }] })).toMatchObject({ ok: false });
+    expect(parseBackup({ ...structuredClone(good), productCodes: [{ code: "0062891512345", productId: 99 }] })).toMatchObject({ ok: false });
+  });
 });
 
 describe("parseBackup", () => {

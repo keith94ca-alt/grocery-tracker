@@ -14,6 +14,8 @@ export interface ScanHit {
   frame: string;
   /** which way round the barcode was: 0, 90, 180 or 270 */
   orientation: number;
+  /** what kind of barcode: "UPC-A", "UPC-E", "EAN-13", "EAN-8" */
+  format: string;
 }
 
 /** Long edge of the frame handed on for reading the text: same as a photo. */
@@ -71,7 +73,7 @@ export default function LiveScanner({
 }: {
   onHit: (hit: ScanHit) => void;
   onClose: (why?: "photo") => void;
-  accept: (text: string, price: boolean) => "done" | string;
+  accept: (text: string, price: boolean, format: string) => "done" | string;
   hint?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -164,11 +166,11 @@ export default function LiveScanner({
               if (r) stats.reads++;
               if (r && !stopped && !done.current) {
                 const price = parsePriceBarcode(r.text) !== null;
-                const verdict = latest.current.accept(r.text, price);
+                const verdict = latest.current.accept(r.text, price, r.format);
                 if (verdict === "done") {
                   done.current = true;
                   navigator.vibrate?.(60);
-                  const hit = { text: r.text, price, frame: grabFrame(v), orientation: ((Math.round(r.orientation / 90) * 90) % 360 + 360) % 360 };
+                  const hit = { text: r.text, price, format: r.format, frame: grabFrame(v), orientation: ((Math.round(r.orientation / 90) * 90) % 360 + 360) % 360 };
                   leave(closing, exit, () => latest.current.onHit(hit));
                   return;
                 }

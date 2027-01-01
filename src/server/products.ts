@@ -73,6 +73,7 @@ export async function mergeProducts(fromId: number, intoId: number) {
       else await tx.matchRule.update({ where: { id: r.id }, data: { productId: intoId } });
     }
     for (const c of await tx.labelCode.findMany({ where: { productId: fromId } })) await tx.labelCode.update({ where: { id: c.id }, data: { productId: intoId } });
+    await tx.productCode.updateMany({ where: { productId: fromId }, data: { productId: intoId } });
     // Drop duplicate open list rows created by the merge.
     const open = await tx.listItem.findMany({ where: { productId: intoId, checked: false }, orderBy: { createdAt: "asc" } });
     if (open.length > 1) await tx.listItem.deleteMany({ where: { id: { in: open.slice(1).map((l) => l.id) } } });
@@ -83,6 +84,9 @@ export async function mergeProducts(fromId: number, intoId: number) {
 export async function deleteProduct(id: number) {
   await db.$transaction([
     db.listItem.deleteMany({ where: { productId: id } }),
+    // the database also cascades these; said out loud so a lost foreign-key setting can't leave orphans
+    db.productCode.deleteMany({ where: { productId: id } }),
+    db.labelCode.deleteMany({ where: { productId: id } }),
     db.product.delete({ where: { id } }),
   ]);
 }
