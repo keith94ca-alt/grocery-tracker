@@ -24,6 +24,28 @@ export interface ManualFlyerItem {
   unit: ManualUnit | null;
   /** the flyer's "Was" price, same terms as price */
   was: number | null;
+  /** where the item is on the flyer image: [x0, y0, x1, y1], 0-1000 across and down */
+  box: Box | null;
+}
+
+export type Box = [number, number, number, number];
+
+/** A box on the 0-1000 grid that has some size; null otherwise. */
+export function parseBox(v: unknown): Box | null {
+  if (!Array.isArray(v) || v.length !== 4 || !v.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1000)) return null;
+  const [x0, y0, x1, y1] = v as Box;
+  return x1 - x0 >= 10 && y1 - y0 >= 10 ? [x0, y0, x1, y1] : null;
+}
+
+/** The box with a margin (printed names sit close to the edge), in pixels of a width x height image. */
+export function boxPixels(box: Box, width: number, height: number, margin = 0.04) {
+  const [x0, y0, x1, y1] = box;
+  const mx = (x1 - x0) * margin, my = (y1 - y0) * margin;
+  const left = Math.max(0, Math.floor(((x0 - mx) / 1000) * width));
+  const top = Math.max(0, Math.floor(((y0 - my) / 1000) * height));
+  const right = Math.min(width, Math.ceil(((x1 + mx) / 1000) * width));
+  const bottom = Math.min(height, Math.ceil(((y1 + my) / 1000) * height));
+  return { left, top, width: right - left, height: bottom - top };
 }
 
 export interface ManualFlyer {
@@ -69,7 +91,9 @@ export function parseManualFlyer(body: unknown): { ok: true; flyer: ManualFlyer 
     if (count === null || !Number.isInteger(count) || count < 1 || count > 20) return { ok: false, error: `items[${i}] (${name}): count must be 1 to 20.` };
     if (unit === undefined) return { ok: false, error: `items[${i}] (${name}): unit must be one of ${MANUAL_UNITS.join(", ")} or null.` };
     if (was !== null && !(was > 0)) return { ok: false, error: `items[${i}] (${name}): was must be a positive number or null.` };
-    items.push({ name, price, count, unit, was });
+    const box = it.box === undefined || it.box === null ? null : parseBox(it.box);
+    if (box === null && it.box !== undefined && it.box !== null) return { ok: false, error: `items[${i}] (${name}): box must be [x0, y0, x1, y1] on a 0-1000 grid.` };
+    items.push({ name, price, count, unit, was, box });
   }
   return { ok: true, flyer: { store, validFrom, validTo, flyerUrl, items } };
 }

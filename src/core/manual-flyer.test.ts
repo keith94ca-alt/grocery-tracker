@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toFlyerItem } from "./flyer";
-import { flyerTimes, manualRawItems, parseManualFlyer, torontoOffset } from "./manual-flyer";
+import { boxPixels, flyerTimes, manualRawItems, parseManualFlyer, torontoOffset } from "./manual-flyer";
 
 const base = { store: "Ethnic Supermarket", validFrom: "2027-01-01", validTo: "2027-01-07", flyerUrl: "https://img1.wsimg.com/x/Ethnic_Burlington_0101-0107.jpg" };
 const parse = (items: unknown[], extra: object = {}) => parseManualFlyer({ ...base, ...extra, items });
@@ -13,7 +13,9 @@ const read = (items: unknown[]) => {
 describe("parseManualFlyer", () => {
   it("accepts a flyer", () => {
     const r = parse([{ name: "Oxtail", price: 8.88, unit: "lb", was: 10.99 }]);
-    expect(r.ok && r.flyer.items[0]).toEqual({ name: "Oxtail", price: 8.88, count: 1, unit: "lb", was: 10.99 });
+    expect(r.ok && r.flyer.items[0]).toEqual({ name: "Oxtail", price: 8.88, count: 1, unit: "lb", was: 10.99, box: null });
+    const b = parse([{ name: "Oxtail", price: 8.88, unit: "lb", box: [100, 200, 300, 400] }]);
+    expect(b.ok && b.flyer.items[0]!.box).toEqual([100, 200, 300, 400]);
   });
   it("rejects anything that doesn't make sense, instead of guessing", () => {
     expect(parse([{ name: "Oxtail", price: "8.88", unit: "lb" }]).ok).toBe(false);
@@ -22,9 +24,18 @@ describe("parseManualFlyer", () => {
     expect(parse([{ name: "Oxtail", price: 0, unit: "lb" }]).ok).toBe(false);
     expect(parse([{ name: "Oxtail", price: 2.88, count: 1.5, unit: "ea" }]).ok).toBe(false);
     expect(parse([]).ok).toBe(false);
+    expect(parse([{ name: "Oxtail", price: 8.88, unit: "lb", box: [300, 200, 100, 400] }]).ok).toBe(false);
+    expect(parse([{ name: "Oxtail", price: 8.88, unit: "lb", box: [0, 0, 1200, 400] }]).ok).toBe(false);
     expect(parse([{ name: "Oxtail", price: 8.88, unit: "lb" }], { validTo: "2026-12-31" }).ok).toBe(false);
     expect(parse([{ name: "Oxtail", price: 8.88, unit: "lb" }], { validTo: "2027-02-01" }).ok).toBe(false);
     expect(parse([{ name: "Oxtail", price: 8.88, unit: "lb" }], { flyerUrl: "http://x/y.jpg" }).ok).toBe(false);
+  });
+});
+
+describe("boxPixels", () => {
+  it("adds a margin and stays inside the image", () => {
+    expect(boxPixels([100, 100, 200, 300], 2000, 1000)).toEqual({ left: 192, top: 92, width: 216, height: 216 });
+    expect(boxPixels([0, 0, 1000, 1000], 500, 500)).toEqual({ left: 0, top: 0, width: 500, height: 500 });
   });
 });
 

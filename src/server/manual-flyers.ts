@@ -4,6 +4,7 @@ import { flyerWeekStart, isRunning } from "@/core/flyer-week";
 import { MANUAL_PREFIX, type ManualFlyer, flyerTimes, manualRawItems } from "@/core/manual-flyer";
 import { logoKey } from "@/core/store-icons";
 import { db } from "./db";
+import { cutFlyerPhotos } from "./flyer-photos";
 import { currentWeek, invalidateStoreLogos, saveFlyerItems } from "./flyers";
 import { locked } from "./lock";
 import { getSettings, setSetting } from "./settings";
@@ -20,13 +21,18 @@ export interface ManualImportResult {
   removed: number;
   /** the store was added to the saved flyer-store selection */
   storeAdded: boolean;
+  /** items saved with a photo cut from the flyer */
+  photos: number;
+  photoError: string | null;
 }
 
 /**
  * Store a hand-read flyer in the flyer week it starts in. Posting the same
  * flyer again replaces its items (ids are stable, dropped items are removed).
  */
-export function importManualFlyer(f: ManualFlyer): Promise<ManualImportResult> {
+export async function importManualFlyer(f: ManualFlyer): Promise<ManualImportResult> {
+  // Downloading and cutting can take a while: do it before taking the write lock.
+  const photos = await cutFlyerPhotos(f.flyerUrl, f.items.map((it) => it.box));
   return locked(async () => {
     const settings = await getSettings();
     const weekStart = flyerWeekStart(new Date(flyerTimes(f.validFrom, f.validFrom).from.replace("T00:00:00", "T12:00:00")));
@@ -37,7 +43,7 @@ export function importManualFlyer(f: ManualFlyer): Promise<ManualImportResult> {
     });
     const raw = manualRawItems(f);
     const parsed = raw.map((r) => ({ r, item: toFlyerItem(r) }));
-    const items = parsed.flatMap((p) => (p.item ? [p.item] : []));
+    const items = parsed.flatMap((p, i) => (p.item ? [{ ...p.item, imageUrl: photos.urls[i] ?? null }] : []));
     const skipped = parsed.filter((p) => !p.item).map((p) => p.r.name ?? "");
     await saveFlyerItems(week.id, items);
     const keep = items.map((i) => String(i.flippId));
@@ -48,7 +54,8 @@ export function importManualFlyer(f: ManualFlyer): Promise<ManualImportResult> {
     const storeAdded = settings.flyerStores !== null && !settings.flyerStores.some((s) => logoKey(s) === logoKey(f.store));
     if (storeAdded) await setSetting("flyerStores", JSON.stringify([...settings.flyerStores!, f.store]));
     invalidateStoreLogos();
-    return { store: f.store, weekStart, validFrom: f.validFrom, validTo: f.validTo, saved: items.length, skipped, removed, storeAdded };
+    const photoCount = items.filter((i) => i.imageUrl).length;
+    return { store: f.store, weekStart, validFrom: f.validFrom, validTo: f.validTo, saved: items.length, skipped, removed, storeAdded, photos: photoCount, photoError: photos.error };
   });
 }
 
@@ -89,7 +96,7 @@ export async function getManualStoreFlyer(storeName: string, now = new Date()): 
       priceText: r.priceText,
       discount: r.regularCents && r.regularCents > r.priceCents ? Math.round((1 - r.priceCents / r.regularCents) * 100) : null,
       saleStory: null,
-      imageUrl: null,
+      imageUrl: r.imageUrl,
       validTo: r.validTo,
       flippUrl: r.pageUrl ?? "",
     })),
